@@ -29,31 +29,28 @@ MODULE params
 
 
   ! ok, now some constant for the non-inertial frame
-  double precision, parameter :: omega = sqrt(Gcnst*(M_planet+M_star)/R_orbit**3) !2.0d0*pi/T_orb
-  double precision, parameter :: alpha = M_planet/(M_planet+M_star)
-  double precision, parameter :: beta = M_star/(M_planet+M_star)
+  DOUBLE PRECISION, PARAMETER :: omega = sqrt(Gcnst*(M_planet+M_star)/R_orbit**3) !2.0d0*pi/T_orb
+  DOUBLE PRECISION, PARAMETER :: alpha = M_planet/(M_planet+M_star)
+  DOUBLE PRECISION, PARAMETER :: beta = M_star/(M_planet+M_star)
 
 
   ! starting values from Tommi
 
-  double precision, parameter :: r0 = 1.75d0*R_planet
-  double precision, parameter :: T0 = 11627.85d0
-  double precision, parameter :: n0 = 9.2917d13
+  DOUBLE PRECISION, PARAMETER :: r0 = 1.75d0*R_planet
+  DOUBLE PRECISION, PARAMETER :: T0 = 11627.85d0
+  DOUBLE PRECISION, PARAMETER :: n0 = 9.2917d13
+
+  DOUBLE PRECISION, PARAMETER :: rt = 21.75d0*R_planet
 
 
 
-  DOUBLE PRECISION, PARAMETER :: xmin = 0.0d0, xmax = 0.2d0*R0
-  DOUBLE PRECISION, PARAMETER :: ymin = 0.0d0, ymax = 0.2d0*R0
-  DOUBLE PRECISION, PARAMETER :: zmin = 1.0*r0, zmax = 11.0*r0
 
-
-  !double precision, parameter :: rt = 41.75d0*R_planet
 
   !
-  double precision, parameter :: vt0 = sqrt(rkb*T0/amu)
-  double precision, parameter :: lam0 = (Gcnst*M_planet*amu)/(r0*rkb*T0)
-  double precision, parameter :: H0 = r0/lam0
-  double precision, parameter :: v_esc = sqrt(2.0d0*Gcnst*M_planet/zmax)
+  DOUBLE PRECISION, PARAMETER :: vt0 = sqrt(rkb*T0/amu)
+  DOUBLE PRECISION, PARAMETER :: lam0 = (Gcnst*M_planet*amu)/(r0*rkb*T0)
+  DOUBLE PRECISION, PARAMETER :: H0 = r0/lam0
+  DOUBLE PRECISION, PARAMETER :: v_esc = sqrt(2.0d0*Gcnst*M_planet/rt)
 
   double precision :: F, W
 
@@ -79,9 +76,9 @@ CONTAINS
     ! write out some key values
     write(*,"(A15,ES10.4)") "vt0 = ", vt0
     write(*,"(A15,ES10.4)") "lambda_0 = ", lam0
-    write(*,"(A15,ES10.4,A,ES10.4,A)") "H0 = ", H0, ", = ",H0/r0,",r_0"
+    write(*,"(A15,ES10.4,A,F10.5,A)") "H0 = ", H0, ", = ",H0/r0,"*r_0"
     write(*,"(A15,ES10.4)") "kn0 ~ ", (n0*H0*3e-19)**(-1)
-    !write(*,*) "jeans fraction = ", (1+lam0)*exp(-lam0)
+    write(*,*) "jeans fraction = ", (1+lam0)*exp(-lam0)
 
     write(*,"(A15,ES10.4)") "Rstar/rp = ", R_star/R_planet
     write(*,"(A15,ES10.4)") "Rsp/Rp = ", R_orbit/R_planet 
@@ -106,7 +103,7 @@ CONTAINS
     do i = 1, nstep_vdf
        write(*,"(2F10.4,ES12.4)") x_vdf(i), r_vdf(i), w_vdf(i)
     ENDDO
-    write(*,*) 1.0d0-sum(w_vdf(1:nstep_vdf))
+    !write(*,*) 1.0d0-sum(w_vdf(1:nstep_vdf))
 
   end subroutine init_params
 
