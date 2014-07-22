@@ -1,4 +1,4 @@
-PROGRAM xpmc_xyz
+PROGRAM xpmc
 
 
   USE constants_mks
@@ -36,7 +36,7 @@ CONTAINS
 
     USE params
     USE alea
-    USE fascis, ONLY: new_particle, move_particle, rotate_as
+    USE fascis, ONLY: new_particle, move_particle
     USE domus, ONLY: zero_sums, increment_sums, add_sums_to_results
 
     INTEGER :: i, n
@@ -55,17 +55,6 @@ CONTAINS
     n_return = 0.0d0
     n_check = 0.0d0
 
-
-
-!!$    DO i = 1,20
-!!$       x = rand_sphere()
-!!$       v = (/0.0,1.0,0.0/)
-!!$
-!!$       call rotate_as(v,x)
-!!$
-!!$       write(*,*) x, v
-!!$
-!!$    ENDDO
 
     DO i = 1,nstep_vdf
 
@@ -147,10 +136,12 @@ CONTAINS
     ENDDO
 
     write(*,*) ""
-    write(*,'(10x,2F10.5)') n_escape/n_particles, (1+lam0)*exp(-lam0)
-    write(*,'(10x,F10.5)') n_return/n_particles
-    write(*,'(10x,F10.5)') n_check/n_particles
-    write(*,'(10x,I10)') E_error_count
+    write(*,'(A20,F10.5,A,F10.5,A)') "Fraction escaped: ", n_escape/n_particles, &
+         ", (Jeans: ",(1+lam0)*exp(-lam0), ")"
+    write(*,'(A20,F10.5)') "returned: ", n_return/n_particles
+    write(*,'(A20,F10.5)') "double check: ", n_check/n_particles
+    write(*,*) ""
+    write(*,'(A20,I10)') "energy error count", E_error_count
     write(*,*) 
 
 
@@ -158,4 +149,4 @@ CONTAINS
   END SUBROUTINE sim_particles
 
 
-END PROGRAM xpmc_xyz
+END PROGRAM xpmc

@@ -11,6 +11,7 @@ CONTAINS
 
     USE params, ONLY: vt0, r0
     USE alea, ONLY: rand_mbfv, rand_sphere
+    USE subs, ONLY: rotate_as
 
     DOUBLE PRECISION, INTENT(OUT) :: x(3), v(3)
     DOUBLE PRECISION, INTENT(IN) :: rmin, rmax
@@ -57,41 +58,42 @@ CONTAINS
 
 
 
-  ! performs rotation Rz(phi)*Ry(theta)*v -> v
-  ! where the angles phi and theta come from u
-  SUBROUTINE rotate_as(v, u)
-
-    DOUBLE PRECISION, INTENT(INOUT) :: v(3)
-    DOUBLE PRECISION, INTENT(IN) :: u(3)
-
-    DOUBLE PRECISION :: vt(3)
-    DOUBLE PRECISION :: r, rho, sint, cost, sinp, cosp
-
-
-    r = sqrt(sum(u(:)**2))
-    rho = sqrt(sum(u(1:2)**2))
-
-    sint = rho/r
-    cost = u(3)/r
-    sinp = u(2)/rho
-    cosp = u(1)/rho
-
-    ! rotate about y by theta
-    vt(1) = cost*v(1) + sint*v(3)
-    vt(2) = v(2)
-    vt(3) = -sint*v(1) + cost*v(3)
-
-    ! rotate about z by phi
-    v(1) = cosp*vt(1) - sinp*vt(2)
-    v(2) = sinp*vt(1) + cosp*vt(2)
-    v(3) = vt(3)
-
-!!$    vt = v
-!!$    v(1) = cosp*cost*vt(1) - sinp*vt(2) + cosp*sint*vt(3)
-!!$    v(2) = sinp*cost*vt(1) + cosp*vt(2) + sinp*sint*vt(3)
-!!$    v(3) = -sint*vt(1) + cost*vt(3)
-
-  END SUBROUTINE rotate_as
+!!$  ! performs rotation Rz(phi)*Ry(theta)*v -> v
+!!$  ! where the angles phi and theta come from u
+!!$  SUBROUTINE rotate_as(v, u)
+!!$
+!!$    DOUBLE PRECISION, INTENT(INOUT) :: v(3)
+!!$    DOUBLE PRECISION, INTENT(IN) :: u(3)
+!!$
+!!$    DOUBLE PRECISION :: vt(3)
+!!$    DOUBLE PRECISION :: r, rho, sint, cost, sinp, cosp
+!!$
+!!$
+!!$    r = sqrt(sum(u(:)**2))
+!!$    rho = sqrt(sum(u(1:2)**2))
+!!$
+!!$    sint = rho/r
+!!$    cost = u(3)/r
+!!$    sinp = u(2)/rho
+!!$    cosp = u(1)/rho
+!!$
+!!$    ! rotate about y by theta
+!!$    vt(1) = cost*v(1) + sint*v(3)
+!!$    vt(2) = v(2)
+!!$    vt(3) = -sint*v(1) + cost*v(3)
+!!$
+!!$    ! rotate about z by phi
+!!$    v(1) = cosp*vt(1) - sinp*vt(2)
+!!$    v(2) = sinp*vt(1) + cosp*vt(2)
+!!$    v(3) = vt(3)
+!!$
+!!$
+!!$    !vt = v
+!!$    !v(1) = cosp*cost*vt(1) - sinp*vt(2) + cosp*sint*vt(3)
+!!$    !v(2) = sinp*cost*vt(1) + cosp*vt(2) + sinp*sint*vt(3)
+!!$    !v(3) = -sint*vt(1) + cost*vt(3)
+!!$
+!!$  END SUBROUTINE rotate_as
 
 
 END MODULE fascis

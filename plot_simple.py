@@ -17,87 +17,100 @@ n0 = 9.2917e13
 rp = 96477180.0
 lam0 = 5.542
 
-print nr, ntheta, nphi
-
-
-data = np.loadtxt('./data/results_cell_nut.txt')
-res_n = data[:,0].reshape((nr,ntheta,nphi),order='C')
-res_u = data[:,1:4].T.reshape((3,nr,ntheta,nphi),order='C')
-res_t = data[:,7:].T.reshape((4,nr,ntheta,nphi),order='C')
-print res_n.shape
 
 r = np.linspace(r0,rt,nr)
 
 
+# read in data (assumes C-ordered writing)
+data = np.loadtxt('./data/results_cell_nut.txt')
+res_n = data[:,0].reshape((nr,ntheta,nphi))
+res_u = data[:,1:4].flatten().reshape((nr,ntheta,nphi,3))
+res_t = data[:,7:].flatten().reshape((nr,ntheta,nphi,4))
+
+res_n[np.isnan(res_n)] = 0.0
+res_u[np.isnan(res_u)] = 0.0
+res_t[np.isnan(res_t)] = 0.0
+
+res_n_avgd = np.average(np.average(res_n,axis=2),axis=1)
+res_u_avgd = np.average(np.average(res_u,axis=2),axis=1)
+res_t_avgd = np.average(np.average(res_t,axis=2),axis=1)
+
+
 fig, ax = plt.subplots()
-#print ax.get_color_cycle()
-#for it in range(ntheta):
-#    for ip in range(nphi):
-#        ax.semilogy(r/r0, res_n[:,it,ip]/n0)
-
-ax.semilogy(r/r0, np.average(np.average(res_n,axis=2),axis=1)/n0)
-ax.semilogy(r/r0, np.exp(-lam0*(1.0-r[0]/r[:])), 'k--' )
-
+'''
+ax.semilogy(r/rp, res_n_avgd[:]/n0)
+ax.semilogy(r/rp, np.exp(-lam0*(1.0-r0/r[:])), 'k--' )
+ax.semilogy(r/rp, (r0/r[:])**2, 'b--' )
+'''
+ax.loglog(r/rp, res_n_avgd[:]/n0)
+ax.loglog(r/rp, (r0/r[:])**2, 'b--' )
 ax.set_title('density')
 
 
-'''
+
 fig, ax = plt.subplots()
-#print ax.get_color_cycle()
-for ix in range(nx):
-    for iy in range(ny):
-        ax.plot(z/zmin, res_u[0,ix,iy,:]/vt0,'r',label=r'$v_x$')
-        ax.plot(z/zmin, res_u[1,ix,iy,:]/vt0,'g',label=r'$v_y$')
-        ax.plot(z/zmin, res_u[2,ix,iy,:]/vt0,'b',label=r'$v_z$')
+
+ax.plot(r/rp, res_u_avgd[:,0]/vt0, label=r'$v_r$')
+ax.plot(r/rp, res_u_avgd[:,1]/vt0, label=r'$v_\theta$')
+ax.plot(r/rp, res_u_avgd[:,2]/vt0, label=r'$v_\phi$')
+
 ax.set_title('bulk velocity')
 ax.legend()
-'''
 
-'''
+
+
+
 fig, ax = plt.subplots()
-#print ax.get_color_cycle()
-for ix in range(nx):
-    for iy in range(ny):
-        ax.plot(z/zmin, res_t[0,ix,iy,:]/T0,'r',label=r'$T_x$')
-        ax.plot(z/zmin, res_t[1,ix,iy,:]/T0,'g',label=r'$T_y$')
-        ax.plot(z/zmin, res_t[2,ix,iy,:]/T0,'b',label=r'$T_z$')
-        ax.plot(z/zmin, res_t[3,ix,iy,:]/T0,'k',label=r'$T_{tr}$')
+
+ax.plot(r/rp, res_t_avgd[:,0]/T0, label=r'$T_r$')
+ax.plot(r/rp, res_t_avgd[:,1]/T0, label=r'$T_\theta$')
+ax.plot(r/rp, res_t_avgd[:,2]/T0, label=r'$T_\phi$')
+ax.plot(r/rp, res_t_avgd[:,3]/T0, label=r'$T_{tr}$')
+
 ax.set_title('temperature')
 ax.legend()
-'''
 
 
 
 
-'''
+# velocity histograms
 hist_vi = np.loadtxt('./data/results_cell_hist_vi.txt')
 print hist_vi.shape
-hist_vi = hist_vi.T.reshape((nv,3,nx,ny,nz),order='F')
+hist_vi = hist_vi.flatten().reshape((nr,ntheta,nphi,3,nv))
+
+hist_vi[np.isnan(hist_vi)] = 0.0
+hist_vi_avgd = np.average(np.average(hist_vi,axis=2),axis=1)
 
 print vmax, nv
 dv = 2.0*vmax/nv
 vi = np.linspace(-vmax,vmax,nv) + dv/2.0
 
-fig, axs = plt.subplots(ncols=3,sharey=True,sharex=True)
+mbv = 1/(np.sqrt(2.0*np.pi)*vt0)*np.exp(-0.5*(vi/vt0)**2)
 
-for ix in range(nx):
-    for iy in range(ny):
-        for iz in range(0,nz,20):
-            for ii in range(3):
-                axs[ii].semilogy(vi/vt0,hist_vi[:,ii,ix,iy,iz])
+fig, ax = plt.subplots()
+R,Vi = np.meshgrid(r,vi)
+print R.shape, Vi.shape, hist_vi_avgd.shape
+ax.contourf(R.T, Vi.T, hist_vi_avgd[:,0,:])
+
+
+
+
+'''
+fig, axs = plt.subplots(ncols=3,sharey=True,sharex=True)
+for ir in range(nr):
+    for ii in range(3):
+         axs[ii].semilogy(vi/vt0,hist_vi_avgd[ir,ii,:])
 
 for ii in range(3):
     axs[ii].semilogy(vi/vt0,1/(np.sqrt(2.0*np.pi)*vt0)*np.exp(-0.5*(vi/vt0)**2),'k--')
 
 axs[0].set_ylim([1e-10,1e-4])
 axs[0].set_xlim([-10,10])
-axs[0].set_xlabel(r'$v_x/v_{T0}$')
-axs[1].set_xlabel(r'$v_y/v_{T0}$')
-axs[2].set_xlabel(r'$v_z/v_{T0}$')
+axs[0].set_xlabel(r'$v_r/v_{T0}$')
+axs[1].set_xlabel(r'$v_\theta/v_{T0}$')
+axs[2].set_xlabel(r'$v_\phi/v_{T0}$')
 fig.suptitle('velocity histogram')
-#fig.tight_layout()
 '''
-
 
 
 
