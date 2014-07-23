@@ -12,9 +12,13 @@ MODULE constants_mks
   DOUBLE PRECISION, PARAMETER :: cs=299792458.0d0          ! speed of light               
   DOUBLE PRECISION, PARAMETER :: Gcnst=6.67384d-11         ! Gravitational constant                
   DOUBLE PRECISION, PARAMETER :: AU=1.495979d11            ! Astronomical unit 
-    
+
+  DOUBLE PRECISION, PARAMETER :: hplnk=6.626205E-34    ! Planck's constant               
+  DOUBLE PRECISION, PARAMETER :: eV = 1.602176565d-19  ! electon volts in J
+  DOUBLE PRECISION, PARAMETER :: E0 = 13.60569253d0    ! Rydberg constant times hc in eV
+
+
   !DOUBLE PRECISION, PARAMETER :: crs0=2.654E-2         ! atomic cross section 
-  !DOUBLE PRECISION, PARAMETER :: hplnk=6.626205E-27    ! Planck's constant               
   !DOUBLE PRECISION, PARAMETER :: crad2=1.43883         ! hplnk*cs/rkb                  
   !DOUBLE PRECISION, PARAMETER :: hc=1.986468E-16       ! hplnk*cs                     
   !DOUBLE PRECISION, PARAMETER :: hc2=5.955282E-06      ! hplnk*cs*cs                   

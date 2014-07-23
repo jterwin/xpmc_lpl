@@ -5,6 +5,7 @@ PROGRAM xpmc
   USE params
   USE alea, ONLY: init_alea
   USE domus, ONLY: init_domus, scale_results, write_results
+  USE photo_ionization, ONLY: init_ionization
 
   implicit none
 
@@ -12,8 +13,12 @@ PROGRAM xpmc
   write(*,*) ""
   write(*,*) "init"
   CALL init_params()
+
   CALL init_alea(0)
+
   CALL init_domus()
+
+  CALL init_ionization()
 
 
 
@@ -39,6 +44,8 @@ CONTAINS
     USE fascis, ONLY: new_particle, move_particle
     USE domus, ONLY: zero_sums, increment_sums, add_sums_to_results
 
+    USE photo_ionization, ONLY: is_ionized
+
     INTEGER :: i, n
     INTEGER :: step
 
@@ -47,22 +54,24 @@ CONTAINS
     DOUBLE PRECISION :: E_0, E_final, E_error
     INTEGER :: E_error_count
 
-    INTEGER :: sum_n_escape, sum_n_return, sum_n_check
-    DOUBLE PRECISION :: n_escape, n_return, n_check
+    INTEGER :: sum_escape, sum_return, sum_check, sum_ionize
+    DOUBLE PRECISION :: n_escape, n_return, n_check, n_ionize
 
     E_error_count = 0
     n_escape = 0.0d0
     n_return = 0.0d0
     n_check = 0.0d0
+    n_ionize = 0.0d0
 
 
     DO i = 1,nstep_vdf
 
        write(*,'(I3,A,I3)') i, " of ", nstep_vdf
 
-       sum_n_escape = 0
-       sum_n_return = 0
-       sum_n_check = 0
+       sum_escape = 0
+       sum_return = 0
+       sum_check = 0
+       sum_ionize = 0
        
        CALL zero_sums()
 
@@ -75,13 +84,18 @@ CONTAINS
 
           IF(E_0 .gt. 0.0d0) THEN
              !write(*,*) E_0, dot_product(x,v)
-             sum_n_check = sum_n_check + 1
+             sum_check = sum_check + 1
           ENDIF
 
           DO step = 1,MAX_STEPS
 
              CALL move_particle(x,v)
              r = sqrt(sum(x(:)**2)) 
+
+             IF (is_ionized(x)) THEN
+                sum_ionize = sum_ionize+1
+                EXIT
+             ENDIF
 
              ! partice excapes top
              IF (r .gt. rt) THEN
@@ -90,7 +104,7 @@ CONTAINS
                 !IF (E_final .gt. 0.0d0) THEN
                 IF (sqrt(sum(v**2)) .gt. v_esc) THEN
                    !WRITE(*,*) 'escaped ', E_0
-                   sum_n_escape = sum_n_escape + 1
+                   sum_escape = sum_escape + 1
                    EXIT
                 ELSE
                    !WRITE(*,*) 'reflected ', E_0
@@ -104,7 +118,7 @@ CONTAINS
                    write(*,*) "shouldn't be returning"
                 ENDIF
 
-                sum_n_return = sum_n_return + 1
+                sum_return = sum_return + 1
                 EXIT
              ENDIF
 
@@ -127,9 +141,10 @@ CONTAINS
 
        ENDDO
 
-       n_escape = n_escape + DBLE(sum_n_escape)*w_vdf(i)
-       n_return = n_return + DBLE(sum_n_return)*w_vdf(i)
-       n_check = n_check + DBLE(sum_n_check)*w_vdf(i)
+       n_escape = n_escape + DBLE(sum_escape)*w_vdf(i)
+       n_return = n_return + DBLE(sum_return)*w_vdf(i)
+       n_check  = n_check  + DBLE(sum_check)*w_vdf(i)
+       n_ionize = n_ionize + DBLE(sum_ionize)*w_vdf(i)
 
        CALL add_sums_to_results(w_vdf(i))
 
@@ -139,9 +154,11 @@ CONTAINS
     write(*,'(A20,F10.5,A,F10.5,A)') "Fraction escaped: ", n_escape/n_particles, &
          ", (Jeans: ",(1+lam0)*exp(-lam0), ")"
     write(*,'(A20,F10.5)') "returned: ", n_return/n_particles
+    write(*,'(A20,F10.5)') "ionized: ", n_ionize/n_particles
+    write(*,*) ""
     write(*,'(A20,F10.5)') "double check: ", n_check/n_particles
     write(*,*) ""
-    write(*,'(A20,I10)') "energy error count", E_error_count
+    write(*,'(A20,F10.5)') "energy error", DBLE(E_error_count)/(nstep_vdf*n_particles)
     write(*,*) 
 
 

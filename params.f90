@@ -52,7 +52,7 @@ MODULE params
   DOUBLE PRECISION, PARAMETER :: H0 = r0/lam0
   DOUBLE PRECISION, PARAMETER :: v_esc = sqrt(2.0d0*Gcnst*M_planet/rt)
 
-  double precision :: F, W
+  !double precision :: F, W
 
 
 CONTAINS
@@ -69,9 +69,10 @@ CONTAINS
     read(unit=8,nml=run_inputs)
     close(unit=8)
 
-    F = 0.25d0*vt0*sqrt(8.0d0/pi)
-    W = F*(4.0d0*pi*r0**2)*dt/N_particles
+    !F = 0.25d0*vt0*sqrt(8.0d0/pi)
+    !W = F*(4.0d0*pi*r0**2)*dt/N_particles
 
+    write(*,*) n0*vt0/sqrt(2.0d0*pi)*amu*(4.0d0*pi*r0**2)
 
     ! write out some key values
     write(*,"(A15,ES10.4)") "vt0 = ", vt0

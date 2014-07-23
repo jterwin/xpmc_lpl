@@ -1,6 +1,6 @@
 MODULE domus
 
-  USE params
+  !USE params
 
   IMPLICIT NONE
 
@@ -26,10 +26,10 @@ MODULE domus
   ! velocity histograms by cell
   DOUBLE PRECISION :: delv, vmax
 
-  INTEGER :: sums_hist_vi(nr,ntheta,nphi,3,nv)
+!!$  INTEGER :: sums_hist_vi(nr,ntheta,nphi,3,nv)
 !!$  !INTEGER :: sums_hist_v(nv, nv, nv, nr,ntheta,nphi)
-
-  DOUBLE PRECISION :: res_hist_vi(nr,ntheta,nphi,3,nv)
+!!$
+!!$  DOUBLE PRECISION :: res_hist_vi(nr,ntheta,nphi,3,nv)
 !!$  !DOUBLE PRECISION :: res_hist_v(nv, nv, nr,ntheta,nphi)
 
 
@@ -41,6 +41,9 @@ CONTAINS
 
   SUBROUTINE init_domus()
 
+    USE constants_mks, ONLY: pi
+    USE params, ONLY: dt, r0, rt, vt0
+    
     INTEGER :: ir, it, ip
 
     CALL zero_sums()
@@ -84,7 +87,7 @@ CONTAINS
     sums_v(:,:,:,:) = 0
     sums_v2(:,:,:,:) = 0
 
-    sums_hist_vi(:,:,:,:,:) = 0
+!!$    sums_hist_vi(:,:,:,:,:) = 0
 
   END SUBROUTINE zero_sums
 
@@ -95,7 +98,7 @@ CONTAINS
     res_v(:,:,:,:) = 0.0d0
     res_v2(:,:,:,:) = 0.0d0
 
-    res_hist_vi(:,:,:,:,:) = 0.0d0
+!!$    res_hist_vi(:,:,:,:,:) = 0.0d0
 
   END SUBROUTINE zero_results
 
@@ -104,6 +107,9 @@ CONTAINS
 
 
   SUBROUTINE increment_sums(x,v)
+
+    USE constants_mks, ONLY: pi
+    USE params, ONLY: r0
 
     USE subs, ONLY: Vxyz_to_Vrtp
 
@@ -132,13 +138,13 @@ CONTAINS
     sums_v2(indr,indt,indp,:) = sums_v2(indr,indt,indp,:) + vtemp**2
 
 
-    IF (ALL(abs(vtemp(:)) .le. vmax)) THEN
-       FORALL(ii=1:3) indv(ii) = ceiling((vtemp(ii)+vmax)/delv)
-       FORALL(ii=1:3) sums_hist_vi(indr,indt,indp, ii,indv(ii)) = &
-            sums_hist_vi(indr,indt,indp, ii,indv(ii)) + 1
-       !sums_hist_v(indv(1),indv(2),indv(3), indr,indt,indp) = &
-       !     sums_hist_v(indv(1),indv(2),indv(3), indr,indt,indp) + 1
-    ENDIF
+!!$    IF (ALL(abs(vtemp(:)) .le. vmax)) THEN
+!!$       FORALL(ii=1:3) indv(ii) = ceiling((vtemp(ii)+vmax)/delv)
+!!$       FORALL(ii=1:3) sums_hist_vi(indr,indt,indp, ii,indv(ii)) = &
+!!$            sums_hist_vi(indr,indt,indp, ii,indv(ii)) + 1
+!!$       !sums_hist_v(indv(1),indv(2),indv(3), indr,indt,indp) = &
+!!$       !     sums_hist_v(indv(1),indv(2),indv(3), indr,indt,indp) + 1
+!!$    ENDIF
 
   END SUBROUTINE increment_sums
 
@@ -153,21 +159,24 @@ CONTAINS
     res_v(:,:,:,:)  = res_v(:,:,:,:)  + sums_v(:,:,:,:)*weight
     res_v2(:,:,:,:) = res_v2(:,:,:,:) + sums_v2(:,:,:,:)*weight
 
-    res_hist_vi(:,:, :,:,:)  = res_hist_vi(:,:, :,:,:)  + DBLE(sums_hist_vi(:,:, :,:,:))*weight
-    !res_hist_v(:,:,:, :,:,:) = res_hist_v(:,:,:, :,:,:) + DBLE(sums_hist_v(:,:,:, :,:,:))*weight
+!!$    res_hist_vi(:,:, :,:,:)  = res_hist_vi(:,:, :,:,:)  + DBLE(sums_hist_vi(:,:, :,:,:))*weight
+!!$    !res_hist_v(:,:,:, :,:,:) = res_hist_v(:,:,:, :,:,:) + DBLE(sums_hist_v(:,:,:, :,:,:))*weight
 
   END SUBROUTINE add_sums_to_results
 
 
   SUBROUTINE scale_results()
 
+    USE constants_mks, ONLY: pi, amu, rkb
+    USE params, ONLY: r0, n0, vt0, dt, n_particles
+
+    DOUBLE PRECISION :: F, W
+
     INTEGER :: ir,it,ip,ii
 
     F = n0*vt0/sqrt(2.0d0*pi)
     W = F*4*pi*r0**2*dt/N_particles
-
-    WRITE(*,*) F,W
-
+    !WRITE(*,*) F,W
 
     ! use sums to compute n, T, v
     DO ii = 1,3
@@ -182,25 +191,27 @@ CONTAINS
     !write(*,'(1000ES10.3)') res_n(:,1,1)
     !write(*,'(1000ES10.3)') res_t(4,:,1,1)
 
-    ! scale velocity histogram to be normalized
-    DO ir = 1,nr
-       DO it = 1,ntheta
-          DO ip = 1,nphi
-             DO ii = 1,3
-                res_hist_vi(ir,it,ip,ii,:) = res_hist_vi(ir,it,ip,ii,:) & 
-                     / (sum(res_hist_vi(ir,it,ip,ii,:))*delv)
-             ENDDO
-!             res_hist_v(:,:,:, ir,it,ip) = res_hist_v(:,:,:, ir,it,ip) &
-!                  / (sum(res_hist_v(:,:,:, ir,it,ip))*delv**3)
-          ENDDO
-       ENDDO
-    ENDDO
+!!$    ! scale velocity histogram to be normalized
+!!$    DO ir = 1,nr
+!!$       DO it = 1,ntheta
+!!$          DO ip = 1,nphi
+!!$             DO ii = 1,3
+!!$                res_hist_vi(ir,it,ip,ii,:) = res_hist_vi(ir,it,ip,ii,:) & 
+!!$                     / (sum(res_hist_vi(ir,it,ip,ii,:))*delv)
+!!$             ENDDO
+!!$!             res_hist_v(:,:,:, ir,it,ip) = res_hist_v(:,:,:, ir,it,ip) &
+!!$!                  / (sum(res_hist_v(:,:,:, ir,it,ip))*delv**3)
+!!$          ENDDO
+!!$       ENDDO
+!!$    ENDDO
 
   END SUBROUTINE scale_results
 
 
 
   SUBROUTINE write_results()
+
+    USE params, ONLY: r0, rt
     
     INTEGER :: ir, it, ip, ii
 
@@ -228,38 +239,21 @@ CONTAINS
     CLOSE(UNIT=202)
 
 
-    !
-    OPEN(UNIT=203, file = './data/results_cell_hist_vi.txt') 
-    DO ir = 1,nr
-       DO it = 1,ntheta
-          DO ip = 1,nphi
-             DO ii = 1,3
-                WRITE(203,'(1000ES15.7)') res_hist_vi(ir,it,ip,ii,:)
-             ENDDO
-          ENDDO
-       ENDDO
-    ENDDO
-    CLOSE(UNIT=203)
+!!$    !
+!!$    OPEN(UNIT=203, file = './data/results_cell_hist_vi.txt') 
+!!$    DO ir = 1,nr
+!!$       DO it = 1,ntheta
+!!$          DO ip = 1,nphi
+!!$             DO ii = 1,3
+!!$                WRITE(203,'(1000ES15.7)') res_hist_vi(ir,it,ip,ii,:)
+!!$             ENDDO
+!!$          ENDDO
+!!$       ENDDO
+!!$    ENDDO
+!!$    CLOSE(UNIT=203)
 
 
   END SUBROUTINE write_results
 
-
-
-!!$  FUNCTION Vxyz_to_Vrtp(v, x)
-!!$
-!!$    DOUBLE PRECISION :: Vxyz_to_Vrtp(3)
-!!$    DOUBLE PRECISION, INTENT(IN) :: v(3), x(3)
-!!$
-!!$    DOUBLE PRECISION :: r, rho
-!!$
-!!$    r = sqrt(sum(x(:)**2))
-!!$    rho = sqrt(sum(x(1:2)**2))
-!!$    
-!!$    Vxyz_to_Vrtp(1) = (x(1)*v(1)+x(2)*v(2)+x(3)*v(3))/r
-!!$    Vxyz_to_Vrtp(2) = (x(3)*(x(1)*v(1)+x(2)*v(2))-rho**2*v(3))/(r*rho)
-!!$    Vxyz_to_Vrtp(3) = (-x(2)*v(1)+x(1)*v(2))/rho
-!!$    
-!!$  END FUNCTION Vxyz_to_Vrtp
 
 END MODULE domus
