@@ -139,23 +139,36 @@ CONTAINS
 
 
 
-  FUNCTION is_ionized(x)
+  FUNCTION is_ionized(x, r, rs)
     
     USE constants_mks, ONLY: AU
-    USE params, ONLY: r_orbit,dt
+    USE params, ONLY: r0, rt, r_orbit, dt
+
+    USE domus, ONLY: locate_cell_index
 
     LOGICAL :: is_ionized
-    DOUBLE PRECISION :: x(3)
+    DOUBLE PRECISION, INTENT(IN) :: x(3), r, rs
+    
+    INTEGER :: indr, indt, indp
 
-    DOUBLE PRECISION :: r, rs, t_ion, dp, ran
+    DOUBLE PRECISION :: t_ion, dp, ran
+    
+    IF (r .gt. r0 .and. r .lt. rt) THEN
+       CALL locate_cell_index(x,r,indr,indt,indp)
 
-    r = sqrt(sum(x**2))
-    rs = sqrt((x(1)+r_orbit)**2+x(2)**2+x(2)**2)
+       ! lookup tion *****NEED TO UPDATE******
+       t_ion = t_ion_thin * (rs/AU)**2
+       dp = 1-exp(-dt/t_ion)
 
-    t_ion = t_ion_thin * (rs/AU)**2
-    dp = 1-exp(-dt/t_ion)
-    !write(*,*) rs/AU, dp
+    ELSE
 
+       ! thin limit
+       t_ion = t_ion_thin * (rs/AU)**2
+       dp = 1-exp(-dt/t_ion)
+       !write(*,*) rs/AU, dp
+
+
+    ENDIF
 
     CALL random_number(ran)
 

@@ -25,34 +25,53 @@ CONTAINS
 
 
 
-  SUBROUTINE move_particle(x,v)
+  SUBROUTINE move_particle(x,v,r,xs,rs)
 
     USE constants_mks, only: Gcnst
-    USE params, ONLY: dt, M_planet
+    USE params, ONLY: dt, r_orbit, alpha, beta, omega
 
-    DOUBLE PRECISION, INTENT(INOUT) :: x(3), v(3)
-    DOUBLE PRECISION :: a1(3), a2(3)
+    DOUBLE PRECISION, INTENT(INOUT) :: x(3), v(3), r, xs(3), rs
+    DOUBLE PRECISION :: acc(3)
 
-    DOUBLE PRECISION :: r
 
-    ! velocity verlet step, using mid-point velocity
+    ! velocity verlet step
+
+    ! velocity half step
     r = sqrt(sum(x(:)**2)) 
-    a1(:) = -(Gcnst*M_planet/r**3)*x(:)
-    v(:) = v(:) + 0.5d0*a1(:)*dt
+    xs = x
+    xs(1) = xs(1) + r_orbit
+    rs = sqrt(sum(xs(:)**2))
+
+    !acc(:) = -(Gcnst*M_planet/r**3)*x(:)
+    acc(:) = -R_orbit**3*(alpha*x(:)/r**3 + beta*xs(:)/rs**3)   ! gravity
+    acc(1) = acc(1) + x(1) + beta*R_orbit
+    acc(2) = acc(2) + x(2)
+    acc(:) = acc(:)*omega                      ! centrifugal
+    acc(1) = acc(1) + 2.0d0*v(2)
+    acc(2) = acc(2) - 2.0d0*v(1)
+    acc(:) = acc(:)*omega                      ! coriolis
+
+    v(:) = v(:) + 0.5d0*acc(:)*dt
     x(:) = x(:) + v(:)*dt
 
-    r = sqrt(sum(x(:)**2)) 
-    a1(:) = -(Gcnst*M_planet/r**3)*x(:)
-    v(:) = v(:) + 0.5d0*a1(:)*dt
 
-!!$    ! velocity verlet step
-!!$    r = sqrt(sum(x(:)**2)) 
-!!$    a1(:) = -(Gcnst*M_planet/r**3)*x(:)
-!!$    x(:) = x(:) + (v(:) + 0.5d0*a1(:)*dt)*dt
-!!$
-!!$    r = sqrt(sum(x(:)**2)) 
-!!$    a2(:) = -(Gcnst*M_planet/r**3)*x(:)
-!!$    v(:) = v(:) + 0.5d0*(a1(:)+a2(:))*dt
+    ! velocity update
+    r = sqrt(sum(x(:)**2)) 
+    xs = x
+    xs(1) = xs(1) + r_orbit
+    rs = sqrt(sum(xs(:)**2))
+
+    !acc(:) = -(Gcnst*M_planet/r**3)*x(:)
+    acc(:) = -R_orbit**3*(alpha*x(:)/r**3 + beta*xs(:)/rs**3)   ! gravity
+    acc(1) = acc(1) + x(1) + beta*R_orbit
+    acc(2) = acc(2) + x(2)
+    acc(:) = acc(:)*omega                      ! centrifugal
+    acc(1) = acc(1) + 2.0d0*v(2)
+    acc(2) = acc(2) - 2.0d0*v(1)
+    acc(:) = acc(:)*omega                      ! coriolis
+
+    v(:) = v(:) + 0.5d0*acc(:)*dt
+
 
   END SUBROUTINE move_particle
 

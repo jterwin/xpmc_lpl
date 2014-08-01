@@ -49,7 +49,7 @@ CONTAINS
     INTEGER :: i, n
     INTEGER :: step
 
-    DOUBLE PRECISION :: x(3), v(3), r
+    DOUBLE PRECISION :: x(3), v(3), r, xs(3), rs
 
     DOUBLE PRECISION :: E_0, E_final, E_error
     INTEGER :: E_error_count
@@ -77,27 +77,41 @@ CONTAINS
 
        DO n = 1,N_particles
 
+          !
           CALL new_particle(x,v,r_vdf(i),r_vdf(i+1))
 
-          r = sqrt(sum(x(:)**2))
-          E_0 = 0.5d0*sum(v**2)/vt0**2 - lam0*r0/r
+          ! compute initial energy (over vt0**2) for error checking
+          !r = sqrt(sum(x(:)**2))
+          !E_0 = 0.5d0*sum(v**2)/vt0**2 - lam0*r0/r
+
+          r = sqrt(sum(x(:)**2)) 
+          xs = x
+          xs(1) = xs(1) + r_orbit
+          rs = sqrt(sum(xs(:)**2))
+          E_0 = 0.5d0*sum(v**2) &
+               - omega*( ((x(1)+beta*R_orbit)*v(2)-x(2)*v(1)) &
+               + omega*(0.5d0*((x(1)+beta*R_orbit)**2+x(2)**2) &
+               + R_orbit**3*(alpha/r + beta/rs) ) )
 
           IF(E_0 .gt. 0.0d0) THEN
              !write(*,*) E_0, dot_product(x,v)
              sum_check = sum_check + 1
           ENDIF
 
+          !
           DO step = 1,MAX_STEPS
 
-             CALL move_particle(x,v)
-             r = sqrt(sum(x(:)**2)) 
+             !
+             CALL move_particle(x,v,r,xs,rs)
 
-             IF (is_ionized(x)) THEN
+
+             !
+             IF (is_ionized(x, r, rs)) THEN
                 sum_ionize = sum_ionize+1
                 EXIT
              ENDIF
 
-             ! partice excapes top
+             ! partical escapes top
              IF (r .gt. rt) THEN
                 !E_final = 0.5d0*sum(v**2)/vt0**2 - lam0*r0/r
                 !write(*,*) E_0, E_final
@@ -112,35 +126,45 @@ CONTAINS
                    CYCLE
                 ENDIF
              ENDIF
+
              ! particle returns below lb
              IF (r .le. r0) THEN
-                IF (E_0 .gt. 0.0d0) THEN
-                   write(*,*) "shouldn't be returning"
-                ENDIF
-
+!!$                IF (E_0 .gt. 0.0d0) THEN
+!!$                   write(*,*) "shouldn't be returning"
+!!$                ENDIF
                 sum_return = sum_return + 1
                 EXIT
              ENDIF
 
-             CALL increment_sums(x,v)
+             !
+             CALL increment_sums(x,v,r,xs,rs)
 
           ENDDO
 
+          !
           IF (step .ge. MAX_STEPS) THEN
              WRITE(*,*) "too long"
           ENDIF
 
-          r = sqrt(sum(x(:)**2))
-          E_final = 0.5d0*sum(v**2)/vt0**2 - lam0*r0/r
+          !
+          !E_final = 0.5d0*sum(v**2)/vt0**2 - lam0*r0/r
+          
+          E_final = 0.5d0*sum(v**2) &
+               - omega*( ((x(1)+beta*R_orbit)*v(2)-x(2)*v(1)) &
+               + omega*(0.5d0*((x(1)+beta*R_orbit)**2+x(2)**2) &
+               + R_orbit**3*(alpha/r + beta/rs) ) )
+
           E_error = (E_final-E_0)/E_0
 
+          !
           IF (ABS(E_error) .gt. 1d-6) THEN
-             write(*,'(4ES12.4)') E_0, E_final, E_error, r/r_planet
+             !write(*,'(3ES12.4,F8.2)') E_0/vt0**2, E_final/vt0**2, E_error, r/r_planet
              E_error_count = E_error_count + 1
           ENDIF
 
        ENDDO
 
+       ! update weighted sums
        n_escape = n_escape + DBLE(sum_escape)*w_vdf(i)
        n_return = n_return + DBLE(sum_return)*w_vdf(i)
        n_check  = n_check  + DBLE(sum_check)*w_vdf(i)
@@ -148,8 +172,12 @@ CONTAINS
 
        CALL add_sums_to_results(w_vdf(i))
 
+
     ENDDO
 
+    !
+    ! write out some stuff
+    !
     write(*,*) ""
     write(*,'(A20,F10.5,A,F10.5,A)') "Fraction escaped: ", n_escape/n_particles, &
          ", (Jeans: ",(1+lam0)*exp(-lam0), ")"
@@ -162,8 +190,9 @@ CONTAINS
     write(*,*) 
 
 
-
   END SUBROUTINE sim_particles
+
+
 
 
 END PROGRAM xpmc
