@@ -436,7 +436,9 @@ CONTAINS
 
     INTEGER :: nr_p, ntheta_p, nphi_p, nv_p, nx_p, ny_p, nz_p
     DOUBLE PRECISION :: r0_p, rt_p
-    DOUBLE PRECISION :: xmin_p, xmax_p, ymin_p, ymax_p, zmin_p, zmax_p, vmax_p 
+    DOUBLE PRECISION :: xmin_p, xmax_p, ymin_p, ymax_p, zmin_p, zmax_p, vmax_p
+
+    LOGICAL :: OK
 
     !
     WRITE(*,*) "reading params"
@@ -455,8 +457,9 @@ CONTAINS
 !!$    WRITE(*,*) xmin_p, xmax_p, ymin_p, ymax_p, zmin_p, zmax_p
 !!$    WRITE(*,*) nv_p
 !!$    WRITE(*,*) vmax_p
-    
-    IF (nr == nr_p .AND. ntheta == ntheta_p .AND. nphi == nphi_p) THEN
+
+    INQUIRE( FILE='./data/results_cell_nut.txt', EXIST=OK ) 
+    IF (nr == nr_p .AND. ntheta == ntheta_p .AND. nphi == nphi_p .AND. OK) THEN
 
        !
        WRITE(*,*) "reading previous solution"
