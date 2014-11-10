@@ -45,7 +45,9 @@ MODULE domus
 !!$  !DOUBLE PRECISION :: res_hist_v(nv, nv, nr,ntheta,nphi)
 
 
-
+  
+  INTEGER :: sums_hist_vx(nv)
+  DOUBLE PRECISION :: res_hist_vx(nv)
 
 
   
@@ -122,6 +124,8 @@ CONTAINS
 !!$    sums_hist_vi(:,:,:,:,:) = 0
     sums_hist_vs(:,:,:,:) = 0
 
+    sums_hist_vx(:) = 0
+
   END SUBROUTINE zero_sums
 
 
@@ -135,6 +139,8 @@ CONTAINS
 
 !!$    res_hist_vi(:,:,:,:,:) = 0.0d0
     res_hist_vs(:,:,:,:) = 0.0d0
+
+    res_hist_vx(:) = 0.0d0
 
   END SUBROUTINE zero_results
 
@@ -157,7 +163,11 @@ CONTAINS
     phi = atan2(x(2),x(1))
 
     indr = ceiling((r-r0)/delr)
-    indt = ceiling(theta/deltheta)
+    IF (theta .eq. 0.0d0) THEN
+       indt = 1
+    ELSE
+       indt = ceiling(theta/deltheta)
+    END if
     indp = ceiling((phi+pi)/delphi)
 
   END SUBROUTINE locate_cell_index
@@ -169,7 +179,7 @@ CONTAINS
   SUBROUTINE increment_sums(x,v,r,xs,rs)
 
 
-    USE params, ONLY: r0, rt
+    USE params, ONLY: r0, rt, r_planet, r_star
 
     USE subs, ONLY: Vxyz_to_Vrtp
 
@@ -181,7 +191,7 @@ CONTAINS
 
     INTEGER :: indv
 !!$    INTEGER :: ii,indvs(3)
-    DOUBLE PRECISION :: vtemp(3)
+    DOUBLE PRECISION :: vtemp(3), rho
 
     
     IF (r .gt. r0 .and. r .lt. rt) THEN
@@ -197,12 +207,22 @@ CONTAINS
        sums_v(indr,indt,indp,:)  = sums_v(indr,indt,indp,:) + vtemp
        sums_v2(indr,indt,indp,:) = sums_v2(indr,indt,indp,:) + vtemp**2
 
+       
        !
        ! velocity histograms
        !
-
        indv = ceiling((dot_product(v,xs)/rs-vmin)/delv)
-       sums_hist_vs(indr,indt,indp,indv) = sums_hist_vs(indr,indt,indp,indv) + 1
+       IF (indv .ge. 1 .and. indv .le. nv) THEN
+          sums_hist_vs(indr,indt,indp,indv) = sums_hist_vs(indr,indt,indp,indv) + 1
+       ENDIF
+       
+!!$       IF (ALL(abs(vtemp(:)) .le. vmax)) THEN
+!!$          FORALL(ii=1:3) indvs(ii) = ceiling((vtemp(ii)+vmax)/delv)
+!!$          FORALL(ii=1:3) sums_hist_vi(indr,indt,indp, ii,indvs(ii)) = &
+!!$               sums_hist_vi(indr,indt,indp, ii,indvs(ii)) + 1
+!!$          !sums_hist_v(indvs(1),indvs(2),indvs(3), indr,indt,indp) = &
+!!$          !     sums_hist_v(indv(1),indv(2),indv(3), indr,indt,indp) + 1
+!!$       ENDIF
 
     ENDIF
 
@@ -220,13 +240,18 @@ CONTAINS
 
 
 
-!!$    IF (ALL(abs(vtemp(:)) .le. vmax)) THEN
-!!$       FORALL(ii=1:3) indvs(ii) = ceiling((vtemp(ii)+vmax)/delv)
-!!$       FORALL(ii=1:3) sums_hist_vi(indr,indt,indp, ii,indvs(ii)) = &
-!!$            sums_hist_vi(indr,indt,indp, ii,indvs(ii)) + 1
-!!$       !sums_hist_v(indvs(1),indvs(2),indvs(3), indr,indt,indp) = &
-!!$       !     sums_hist_v(indv(1),indv(2),indv(3), indr,indt,indp) + 1
-!!$    ENDIF
+
+    !
+    ! line of sight veloxity histogram
+    !
+    rho = sqrt(x(2)**2+x(3)**2)
+
+    IF (rho .gt. r_planet .and. rho .lt. r_star) THEN
+       indv = ceiling((v(1)-vmin)/delv)
+       IF (indv .ge. 1 .and. indv .le. nv) THEN
+          sums_hist_vx(indv) = sums_hist_vx(indv) + 1
+       ENDIF
+    ENDIF
 
   END SUBROUTINE increment_sums
 
@@ -245,7 +270,9 @@ CONTAINS
 
 !!$    res_hist_vi(:,:, :,:,:)  = res_hist_vi(:,:, :,:,:)  + DBLE(sums_hist_vi(:,:, :,:,:))*weight
 !!$    !res_hist_v(:,:,:, :,:,:) = res_hist_v(:,:,:, :,:,:) + DBLE(sums_hist_v(:,:,:, :,:,:))*weight
+    
     res_hist_vs(:,:,:,:) = res_hist_vs(:,:,:,:) + DBLE(sums_hist_vs(:,:,:,:))*weight
+    res_hist_vx(:) = res_hist_vx(:) + DBLE(sums_hist_vx(:))*weight
 
   END SUBROUTINE add_sums_to_results
 
@@ -281,15 +308,13 @@ CONTAINS
 
 
     !
-    !
+    ! column density
     !
     res_nxy(:,:) = res_nxy(:,:) * (W/delx/dely)
 
 
-
-
     !
-    ! 
+    ! scale velocity histogram
     !
     DO ir = 1,nr
        DO it = 1,ntheta
@@ -301,6 +326,7 @@ CONTAINS
        ENDDO
     ENDDO
 
+    res_hist_vx(:) = res_hist_vx(:)/sum(res_hist_vx(:))
 
 
 !!$    ! scale velocity histogram to be normalized
@@ -375,7 +401,12 @@ CONTAINS
        ENDDO
     ENDDO
     CLOSE(UNIT=220)
+    
 
+    !
+    OPEN(UNIT=221, file = './data/results_hist_vx.txt') 
+    WRITE(221,'(1000ES15.7)') res_hist_vx(:)
+    CLOSE(UNIT=221)
 
 
 !!$    !
@@ -399,32 +430,46 @@ CONTAINS
 
   SUBROUTINE read_results()
 
-    !USE params, ONLY: r0, rt
+    USE params, ONLY: r0, rt
     
     INTEGER :: ir, it, ip, ii
 
-
-!!$    !
-!!$    OPEN(UNIT = 201, file = './data/results_params.txt')
-!!$    WRITE(201,'(3I10)') nr, ntheta, nphi
-!!$    WRITE(201,'(2ES15.7)') r0, rt
-!!$    WRITE(201,'(I10)') nv
-!!$    WRITE(201,'(ES15.7)') vmax 
-!!$    CLOSE(201)
-
+    INTEGER :: nr_p, ntheta_p, nphi_p, nv_p, nx_p, ny_p, nz_p
+    DOUBLE PRECISION :: r0_p, rt_p
+    DOUBLE PRECISION :: xmin_p, xmax_p, ymin_p, ymax_p, zmin_p, zmax_p, vmax_p 
 
     !
-    OPEN(UNIT=202, file = './data/results_cell_nut.txt')
-    DO ir = 1,nr
-       DO it = 1,ntheta
-          DO ip = 1,nphi
-             READ(202,'(11ES15.7)') res_n(ir,it,ip), res_v(ir,it,ip,:), res_v2(ir,it,ip,:), &
-                  res_t(ir,it,ip,:)
+    WRITE(*,*) "reading params"
+    OPEN(UNIT = 201, file = './data/results_params.txt')
+    READ(201,'(3I10)') nr_p, ntheta_p, nphi_p
+    READ(201,'(2ES15.7)') r0_p, rt_p
+    READ(201,'(3I10)') nx_p, ny_p, nz_p
+    READ(201,'(6ES15.7)') xmin_p, xmax_p, ymin_p, ymax_p, zmin_p, zmax_p
+    READ(201,'(I10)') nv_p
+    READ(201,'(ES15.7)') vmax_p 
+    CLOSE(201)
+
+!!$    WRITE(*,*) nr_p, ntheta_p, nphi_p
+!!$    WRITE(*,*) r0_p, rt_p
+!!$    WRITE(*,*)  nx_p, ny_p, nz_p
+!!$    WRITE(*,*) xmin_p, xmax_p, ymin_p, ymax_p, zmin_p, zmax_p
+!!$    WRITE(*,*) nv_p
+!!$    WRITE(*,*) vmax_p
+    
+    IF (nr == nr_p .AND. ntheta == ntheta_p .AND. nphi == nphi_p) THEN
+
+       !
+       WRITE(*,*) "reading previous solution"
+       OPEN(UNIT=202, file = './data/results_cell_nut.txt')
+       DO ir = 1,nr
+          DO it = 1,ntheta
+             DO ip = 1,nphi
+                READ(202,'(11ES15.7)') res_n(ir,it,ip), res_v(ir,it,ip,:), res_v2(ir,it,ip,:), &
+                     res_t(ir,it,ip,:)
+             ENDDO
           ENDDO
        ENDDO
-    ENDDO
-    CLOSE(UNIT=202)
-
+       CLOSE(UNIT=202)
 
 !!$    !
 !!$    OPEN(UNIT=203, file = './data/results_cell_hist_vi.txt') 
@@ -439,6 +484,59 @@ CONTAINS
 !!$    ENDDO
 !!$    CLOSE(UNIT=203)
 
+       IF (nv == nv_p) THEN
+          !
+          WRITE(*,*) "reading hist_vs"
+          OPEN(UNIT=220, file = './data/results_cell_hist_vs.txt') 
+          DO ir = 1,nr
+             DO it = 1,ntheta
+                DO ip = 1,nphi
+                   READ(220,'(1000ES15.7)') res_hist_vs(ir,it,ip,:)
+                ENDDO
+             ENDDO
+          ENDDO
+          CLOSE(UNIT=220)
+       ELSE
+          WRITE(*,*) "stop due to nv or vmax"
+          res_hist_vs(:,:,:,:) = 0.0d0
+          !STOP
+          !CALL MPI_Abort(MPI_COMM_WORLD, ierr)
+       ENDIF
+
+    ELSE
+       WRITE(*,*) "stop due to nr or ..."
+       res_n(:,:,:) = 0.0d0
+       res_v(:,:,:,:) = 0.0d0
+       res_v2(:,:,:,:) = 0.0d0
+       res_t(:,:,:,:) = 0.0d0
+       !STOP
+       !CALL MPI_Abort(MPI_COMM_WORLD, ierr)
+    ENDIF
+
+
+
+    
+    
+    IF (nv == nv_p) THEN
+       !
+       WRITE(*,*) "reading hist_vx"
+       OPEN(UNIT=221, file = './data/results_hist_vx.txt') 
+       READ(221,'(1000ES15.7)') res_hist_vx(:)
+       CLOSE(UNIT=221)
+    ELSE
+       WRITE(*,*) "stop due to nv or vmax"
+       res_hist_vx(:) = 0.0d0
+       !STOP
+       !CALL MPI_Abort(MPI_COMM_WORLD, ierr)
+    ENDIF
+    
+
+
+!!$        IF (nx == nx_p .AND. ny == ny_p .AND. nz == nz_p .AND. &
+!!$         xmin == xmin_p .AND. xmax == xmax_p .AND. &
+!!$         ymin == ymin_p .AND. ymax == ymax_p .AND. &
+!!$         zmin == zmin_p .AND. zmax == zmax_p) THEN
+!!$        ENDIF
 
   END SUBROUTINE read_results
 

@@ -9,12 +9,12 @@ MODULE photo_ionization
   DOUBLE PRECISION, ALLOCATABLE :: lam_solar(:), flux_solar(:), sigma_solar(:)
 
   !
-  DOUBLE PRECISION :: flux_avg(nr,ntheta,nphi), tau_avg(nr,ntheta,nphi)
+  DOUBLE PRECISION :: flux_avg(nr,ntheta,nphi), col_avg(nr,ntheta,nphi)
   DOUBLE PRECISION :: t_ion(nr,ntheta,nphi), dP_ion(nr,ntheta,nphi)
 
   !
   DOUBLE PRECISION :: t_ion_thin, dP_ion_thin
-  
+
 
 CONTAINS
 
@@ -34,7 +34,7 @@ CONTAINS
 
     OPEN(UNIT = 10, FILE = "./data/full_solar.dat", ACTION="READ", STATUS="OLD", IOSTAT =io)
     READ(10,*) ! skip 1st line
-    
+
     ! count number of bins that will ionize
     n = 0
     DO 
@@ -93,18 +93,109 @@ CONTAINS
 !!$      WRITE(*,'(F10.3,2ES10.3)') lam_solar(n)*1d9, flux_solar(n), sigma_solar(n)
 !!$   ENDDO
 
-   t_ion_thin = 1.0d0 / (F_ion*sum(flux_solar*sigma_solar))
-   dP_ion_thin = 1.0d0 - exp(-dt/t_ion_thin)
+    t_ion_thin = 1.0d0 / (F_ion*sum(flux_solar*sigma_solar))
+    dP_ion_thin = 1.0d0 - exp(-dt/t_ion_thin)
 
-   WRITE(*,*) ""
-   WRITE(*,'(A30,ES12.4)') "average ionization cross section", sum(sigma_solar)/npoints_solar
-   WRITE(*,'(A30,ES12.4)') "avearage photon flux", sum(flux_solar)
-   WRITE(*,'(A30,ES12.4)') "t_ion_thin (at 1 Au)", t_ion_thin
-   WRITE(*,'(A30,ES12.4)') "dP_ion_thin", dp_ion_thin
-   WRITE(*,*) ""
+    WRITE(*,*) ""
+    WRITE(*,'(A30,ES12.4)') "average ionization cross section", sum(sigma_solar)/npoints_solar
+    WRITE(*,'(A30,ES12.4)') "avearage photon flux", sum(flux_solar)
+    WRITE(*,'(A30,ES12.4)') "t_ion_thin (at 1 Au)", t_ion_thin
+    WRITE(*,'(A30,ES12.4)') "dP_ion_thin", dp_ion_thin
+    WRITE(*,*) ""
 
 
   END SUBROUTINE init_ionization
+
+
+  SUBROUTINE update_ionization()
+
+    USE constants_mks, ONLY: AU
+    USE params, ONLY: r_planet, r0, rt, r_orbit, F_ion, dt
+    USE domus, ONLY: locate_cell_index, res_n
+
+    INTEGER :: NNX = 101, NNY = 101, NNZ = 1001
+    DOUBLE PRECISION :: delx, dely, delz, delA
+    DOUBLE PRECISION :: xyz(3), r, xyzs(3), rs, colN
+
+    DOUBLE PRECISION :: n1, n2, tinv
+    INTEGER :: ix, iy, iz
+    INTEGER :: indr, indt, indp
+
+    INTEGER :: counts_avg(nr,ntheta,nphi)
+
+    flux_avg(:,:,:) = 0.0d0
+    col_avg(:,:,:) = 0.0d0
+    counts_avg(:,:,:) = 0
+
+    delx = 2.0*rt/NNX
+    dely = 2.0*rt/NNY
+    delz = 2.0*rt/NNZ
+    delA = delx*dely
+
+    ix = CEILING(NNX/4.0)
+    iy = CEILING(NNY/2.0)
+
+    DO ix = 1,NNX
+       xyz(1) = (ix-0.5d0)*delx - rt
+       !write(*,*) ix
+       
+       DO IY = 1,NNY
+          xyz(2) = (iy-0.5d0)*dely - rt
+
+          n1 = 0.0d0
+          n2 = 0.0d0
+          colN = 0.0d0
+
+          DO iz = 1,NNZ
+             xyz(3) = (iz-0.5d0)*delz - rt
+             
+             r = SQRT(SUM(xyz(:)**2))
+             xyzs(3) = xyz(3)
+             rs = SQRT(SUM(xyzs(:)**2))
+
+             IF (r .le. r_planet) THEN
+                colN = HUGE(colN)
+                !write(*,*) -2, colN, exp(-colN)
+
+             !ELSE IF (r .le. r0) THEN
+                !write(*,*) -1, colN, sum(exp(-colN*sigma_solar))/npoints_solar
+
+             ELSE IF (r .le. rt) THEN
+                n1 = n2
+                CALL locate_cell_index(xyz,r,indr,indt,indp)   
+                n2 = res_n(indr,indt,indp)
+                
+                colN = colN + 0.5d0*(n1+n2)*delz
+                tinv = sum(flux_solar*sigma_solar*exp(-colN*sigma_solar))*(AU/rs)**2
+
+                flux_avg(indr,indt,indp) = flux_avg(indr,indt,indp) + tinv
+                col_avg(indr,indt,indp) = col_avg(indr,indt,indp) + colN
+                counts_avg(indr,indt,indp) = counts_avg(indr,indt,indp) + 1
+                !WRITE(*,*) indr,indt,indp, r/r_planet, colN, (t_ion_thin*(rs/AU)**2)*tinv
+
+             !ELSE  !r>rt
+                !WRITE(*,*) 0
+
+             ENDIF
+
+          ENDDO
+       ENDDO
+    ENDDO
+
+    ! scale to average (where needed if NNX,NNy,NNz are too small, otherwise possible divide by zero)
+    where (counts_avg .gt. 0)
+       flux_avg = flux_avg/counts_avg
+       col_avg = col_avg/counts_avg
+    elsewhere
+       flux_avg = 0.0d0
+       col_avg = 0.0d0
+    endwhere
+
+    ! compute used quatities
+    t_ion(:,:,:) = (1.0d0/F_ion)/flux_avg(:,:,:)
+    dP_ion(:,:,:) = 1.0d0 - exp(-dt/t_ion(:,:,:))
+
+  END SUBROUTINE update_ionization
 
 
 
@@ -140,7 +231,7 @@ CONTAINS
 
 
   FUNCTION is_ionized(x, r, rs)
-    
+
     USE constants_mks, ONLY: AU
     USE params, ONLY: r0, rt, r_orbit, dt
 
@@ -148,11 +239,11 @@ CONTAINS
 
     LOGICAL :: is_ionized
     DOUBLE PRECISION, INTENT(IN) :: x(3), r, rs
-    
+
     INTEGER :: indr, indt, indp
 
     DOUBLE PRECISION :: t_ion, dp, ran
-    
+
     IF (r .gt. r0 .and. r .lt. rt) THEN
        CALL locate_cell_index(x,r,indr,indt,indp)
 

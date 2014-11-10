@@ -4,8 +4,8 @@ PROGRAM xpmc
   USE constants_mks
   USE params
   USE alea, ONLY: init_alea
-  USE domus, ONLY: init_domus, scale_results, write_results
-  USE photo_ionization, ONLY: init_ionization
+  USE domus, ONLY: init_domus, scale_results, write_results, read_results
+  USE photo_ionization, ONLY: init_ionization, update_ionization
 
   implicit none
 
@@ -13,11 +13,8 @@ PROGRAM xpmc
   write(*,*) ""
   write(*,*) "init"
   CALL init_params()
-
   CALL init_alea(0)
-
   CALL init_domus()
-
   CALL init_ionization()
 
 
@@ -27,11 +24,22 @@ PROGRAM xpmc
   CALL sim_particles
 
 
-
   write(*,*) ""
   write(*,*) "fixing" 
   CALL scale_results()
   CALL write_results()
+
+
+
+
+
+!!$
+!!$  CALL read_results()
+!!$
+!!$  CALL update_ionization()
+
+
+
 
 
 

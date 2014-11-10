@@ -18,23 +18,29 @@ CONTAINS
   !
   ! init random seed from wall-clock, should work on most systems...
   !
-  SUBROUTINE init_alea(set_seed)
+  SUBROUTINE init_alea(pid)
 
-    INTEGER, INTENT(IN), OPTIONAL :: set_seed
+    INTEGER, INTENT(IN), OPTIONAL :: pid
 
-    integer :: i, n, clock
+    integer :: i, n, s
     integer, allocatable, dimension(:) :: seed
 
     ! get random number from clock counts (or set equal to input)
-    CALL SYSTEM_CLOCK(COUNT=clock)
-    IF (PRESENT(set_seed)) THEN
-       clock = set_seed
-    ENDIF
+    CALL SYSTEM_CLOCK(s)
 
     ! query seed size, and then set the seed
     CALL RANDOM_SEED(size = n)
     ALLOCATE(seed(n))
-    seed = clock + 37 * (/ (i - 1, i = 1, n) /)
+    
+    IF (PRESENT(pid) .neqv. .TRUE.) THEN
+       seed(:) = 0
+    ELSE
+       DO i = 1,n
+          CALL SYSTEM_CLOCK(s)
+          seed(i) = abs( mod((s*181)*((pid-83)*359), 104729) )
+       ENDDO
+    ENDIF
+
     CALL RANDOM_SEED(PUT = seed)
 
 

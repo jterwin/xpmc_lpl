@@ -33,7 +33,11 @@ CONTAINS
     DOUBLE PRECISION, INTENT(INOUT) :: x(3), v(3), r, xs(3), rs
     DOUBLE PRECISION :: acc(3)
 
+    DOUBLE PRECISION :: beta_eff
 
+    beta_eff = beta - 0.0d0
+    
+    
     ! velocity verlet step
 
     ! velocity half step
@@ -43,7 +47,7 @@ CONTAINS
     rs = sqrt(sum(xs(:)**2))
 
     !acc(:) = -(Gcnst*M_planet/r**3)*x(:)
-    acc(:) = -R_orbit**3*(alpha*x(:)/r**3 + beta*xs(:)/rs**3)   ! gravity
+    acc(:) = -R_orbit**3*(alpha*x(:)/r**3 + beta_eff*xs(:)/rs**3)   ! gravity
     acc(1) = acc(1) + x(1) + beta*R_orbit
     acc(2) = acc(2) + x(2)
     acc(:) = acc(:)*omega                      ! centrifugal
@@ -62,7 +66,7 @@ CONTAINS
     rs = sqrt(sum(xs(:)**2))
 
     !acc(:) = -(Gcnst*M_planet/r**3)*x(:)
-    acc(:) = -R_orbit**3*(alpha*x(:)/r**3 + beta*xs(:)/rs**3)   ! gravity
+    acc(:) = -R_orbit**3*(alpha*x(:)/r**3 + beta_eff*xs(:)/rs**3)   ! gravity
     acc(1) = acc(1) + x(1) + beta*R_orbit
     acc(2) = acc(2) + x(2)
     acc(:) = acc(:)*omega                      ! centrifugal

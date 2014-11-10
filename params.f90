@@ -9,7 +9,7 @@ MODULE params
   DOUBLE PRECISION :: F_ion = 1.0d0 
 
 
-  INTEGER :: MAX_STEPS = 10000000
+  INTEGER :: MAX_STEPS = 10**6
 
   DOUBLE PRECISION :: x_vdf(20), r_vdf(20), w_vdf(20)
   INTEGER :: nstep_vdf
