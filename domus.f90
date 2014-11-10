@@ -458,7 +458,8 @@ CONTAINS
 !!$    WRITE(*,*) nv_p
 !!$    WRITE(*,*) vmax_p
 
-    INQUIRE( FILE='./data/results_cell_nut.txt', EXIST=OK ) 
+    INQUIRE( FILE='./data/results_cell_nut.txt', EXIST=OK )
+    !WRITE(*,*) OK
     IF (nr == nr_p .AND. ntheta == ntheta_p .AND. nphi == nphi_p .AND. OK) THEN
 
        !
@@ -487,7 +488,9 @@ CONTAINS
 !!$    ENDDO
 !!$    CLOSE(UNIT=203)
 
-       IF (nv == nv_p) THEN
+       INQUIRE( FILE='./data/results_cell_hist_vs.txt', EXIST=OK )
+       !WRITE(*,*) OK
+       IF (nv == nv_p .AND. OK) THEN
           !
           WRITE(*,*) "reading hist_vs"
           OPEN(UNIT=220, file = './data/results_cell_hist_vs.txt') 
@@ -519,8 +522,9 @@ CONTAINS
 
 
     
-    
-    IF (nv == nv_p) THEN
+    INQUIRE( FILE='./data/results_hist_vx.txt', EXIST=OK )
+    !WRITE(*,*) OK
+    IF (nv == nv_p .AND. OK) THEN
        !
        WRITE(*,*) "reading hist_vx"
        OPEN(UNIT=221, file = './data/results_hist_vx.txt') 
