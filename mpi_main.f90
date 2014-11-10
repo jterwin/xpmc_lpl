@@ -7,9 +7,11 @@ PROGRAM xpmc
   USE domus, ONLY: init_domus, scale_results, write_results, read_results
   USE photo_ionization, ONLY: init_ionization, update_ionization
 
+  USE mpi
+  
   IMPLICIT NONE
 
-  INCLUDE 'mpif.h'
+!  INCLUDE 'mpif.h'
 
   INTEGER :: ierr, taskid, numtasks
 
@@ -80,77 +82,134 @@ CONTAINS
 
   SUBROUTINE my_bcast()
 
-    USE photo_ionization, ONLY: t_ion_thin
+    USE photo_ionization, ONLY: t_ion_thin, t_ion
+    USE domus, ONLY: nr, ntheta, nphi
+    
+    INTEGER :: ncells
+    ncells = nr*ntheta*nphi
 
     WRITE(*,*) taskid, t_ion_thin
     CALL MPI_Bcast(t_ion_thin, 1, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
+    CALL MPI_Bcast(t_ion, ncells, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
     WRITE(*,*) taskid, t_ion_thin
     
   END SUBROUTINE my_bcast
 
 
 
+!!$  SUBROUTINE my_reduce()
+!!$
+!!$  !DOUBLE PRECISION :: res_n(nr,ntheta,nphi)
+!!$  !DOUBLE PRECISION :: res_v(nr,ntheta,nphi,3), res_v2(nr,ntheta,nphi,3)
+!!$  !DOUBLE PRECISION :: res_t(nr,ntheta,nphi,4)
+!!$  !DOUBLE PRECISION :: res_nxy(nx,ny)
+!!$  !DOUBLE PRECISION :: res_hist_vs(nr,ntheta,nphi,nv)
+!!$  !DOUBLE PRECISION :: res_hist_vx(nv)
+!!$    USE domus, ONLY: nr, ntheta, nphi, nx, ny, nv, res_n, res_v, res_v2, res_t, &
+!!$         res_nxy, res_hist_vs, res_hist_vx
+!!$
+!!$    INTEGER :: ncells
+!!$    ncells = nr*ntheta*nphi
+!!$
+!!$    
+!!$    ! reduce results (in place)
+!!$    IF (taskid == 0) THEN
+!!$       CALL mpi_reduce(MPI_IN_PLACE, res_n, ncells, &
+!!$            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+!!$       CALL mpi_reduce(MPI_IN_PLACE, res_v, ncells*3, &
+!!$            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+!!$       CALL mpi_reduce(MPI_IN_PLACE, res_v2, ncells*3, &
+!!$            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+!!$       CALL mpi_reduce(MPI_IN_PLACE, res_t, ncells*4, &
+!!$            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+!!$       CALL mpi_reduce(MPI_IN_PLACE, res_nxy, nx*ny, &
+!!$            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+!!$       CALL mpi_reduce(MPI_IN_PLACE, res_hist_vs, ncells*nv, &
+!!$            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+!!$       CALL mpi_reduce(MPI_IN_PLACE, res_hist_vx, nv, &
+!!$            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+!!$    ELSE
+!!$       CALL mpi_reduce(res_n, res_n, ncells, &
+!!$            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+!!$       CALL mpi_reduce(res_v, res_v, ncells*3, &
+!!$            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+!!$       CALL mpi_reduce(res_v2, res_v2, ncells*3, &
+!!$            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+!!$       CALL mpi_reduce(res_t, res_t, ncells*4, &
+!!$            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+!!$       CALL mpi_reduce(res_nxy, res_nxy, nx*ny, &
+!!$            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+!!$       CALL mpi_reduce(res_hist_vs, res_hist_vs, ncells*nv, &
+!!$            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+!!$       CALL mpi_reduce(res_hist_vx, res_hist_vx, nv, &
+!!$            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+!!$    END IF
+!!$
+!!$    ! compute the average
+!!$    IF (taskid == 0) THEN
+!!$       res_n   = res_n/numtasks
+!!$       res_v   = res_v/numtasks
+!!$       res_v2  = res_v2/numtasks
+!!$       res_t   = res_t/numtasks
+!!$       res_nxy = res_nxy/numtasks
+!!$       res_hist_vs  = res_hist_vs/numtasks
+!!$       res_hist_vx  = res_hist_vx/numtasks
+!!$    ENDIF
+!!$    
+!!$  END SUBROUTINE my_reduce
+
+
+
   SUBROUTINE my_reduce()
 
-!!$  DOUBLE PRECISION :: res_n(nr,ntheta,nphi)
-!!$  DOUBLE PRECISION :: res_v(nr,ntheta,nphi,3), res_v2(nr,ntheta,nphi,3)
-!!$  DOUBLE PRECISION :: res_t(nr,ntheta,nphi,4)
-!!$  DOUBLE PRECISION :: res_nxy(nx,ny)
-!!$  DOUBLE PRECISION :: res_hist_vs(nr,ntheta,nphi,nv)
-!!$  DOUBLE PRECISION :: res_hist_vx(nv)
+
     USE domus, ONLY: nr, ntheta, nphi, nx, ny, nv, res_n, res_v, res_v2, res_t, &
          res_nxy, res_hist_vs, res_hist_vx
 
+  DOUBLE PRECISION :: res2_n(nr,ntheta,nphi)
+  DOUBLE PRECISION :: res2_v(nr,ntheta,nphi,3), res2_v2(nr,ntheta,nphi,3)
+  DOUBLE PRECISION :: res2_t(nr,ntheta,nphi,4)
+  DOUBLE PRECISION :: res2_nxy(nx,ny)
+  DOUBLE PRECISION :: res2_hist_vs(nr,ntheta,nphi,nv)
+  DOUBLE PRECISION :: res2_hist_vx(nv)
+    
     INTEGER :: ncells
     ncells = nr*ntheta*nphi
 
     
-    ! reduce results (in place)
-    IF (taskid == 0) THEN
-       CALL mpi_reduce(MPI_IN_PLACE, res_n, ncells, &
-            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
-       CALL mpi_reduce(MPI_IN_PLACE, res_v, ncells*3, &
-            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
-       CALL mpi_reduce(MPI_IN_PLACE, res_v2, ncells*3, &
-            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
-       CALL mpi_reduce(MPI_IN_PLACE, res_t, ncells*4, &
-            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
-       CALL mpi_reduce(MPI_IN_PLACE, res_nxy, nx*ny, &
-            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
-       CALL mpi_reduce(MPI_IN_PLACE, res_hist_vs, ncells*nv, &
-            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
-       CALL mpi_reduce(MPI_IN_PLACE, res_hist_vx, nv, &
-            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
-    ELSE
-       CALL mpi_reduce(res_n, res_n, ncells, &
-            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
-       CALL mpi_reduce(res_v, res_v, ncells*3, &
-            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
-       CALL mpi_reduce(res_v2, res_v2, ncells*3, &
-            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
-       CALL mpi_reduce(res_t, res_t, ncells*4, &
-            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
-       CALL mpi_reduce(res_nxy, res_nxy, nx*ny, &
-            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
-       CALL mpi_reduce(res_hist_vs, res_hist_vs, ncells*nv, &
-            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
-       CALL mpi_reduce(res_hist_vx, res_hist_vx, nv, &
-            MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
-    END IF
+    ! reduce results
+
+    CALL mpi_reduce(res_n, res2_n, ncells, &
+         MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+    CALL mpi_reduce(res_v, res2_v, ncells*3, &
+         MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+    CALL mpi_reduce(res_v2, res2_v2, ncells*3, &
+         MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+    CALL mpi_reduce(res_t, res2_t, ncells*4, &
+         MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+    CALL mpi_reduce(res_nxy, res2_nxy, nx*ny, &
+         MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+    CALL mpi_reduce(res_hist_vs, res2_hist_vs, ncells*nv, &
+         MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+    CALL mpi_reduce(res_hist_vx, res2_hist_vx, nv, &
+         MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+
 
     ! compute the average
     IF (taskid == 0) THEN
-       res_n   = res_n/numtasks
-       res_v   = res_v/numtasks
-       res_v2  = res_v2/numtasks
-       res_t   = res_t/numtasks
-       res_nxy = res_nxy/numtasks
-       res_hist_vs  = res_hist_vs/numtasks
-       res_hist_vx  = res_hist_vx/numtasks
+       res_n   = res2_n/numtasks
+       res_v   = res2_v/numtasks
+       res_v2  = res2_v2/numtasks
+       res_t   = res2_t/numtasks
+       res_nxy = res2_nxy/numtasks
+       res_hist_vs  = res2_hist_vs/numtasks
+       res_hist_vx  = res2_hist_vx/numtasks
     ENDIF
     
   END SUBROUTINE my_reduce
 
+
+  
 
   SUBROUTINE sim_particles()
 
