@@ -113,7 +113,7 @@ CONTAINS
     USE params, ONLY: r_planet, r0, rt, r_orbit, F_ion, dt
     USE domus, ONLY: locate_cell_index, res_n
 
-    INTEGER :: NNX = 101, NNY = 101, NNZ = 1001
+    INTEGER :: NNX = 1001, NNY = 1001, NNZ = 1001
     DOUBLE PRECISION :: delx, dely, delz, delA
     DOUBLE PRECISION :: xyz(3), r, xyzs(3), rs, colN
 
