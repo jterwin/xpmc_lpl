@@ -368,15 +368,15 @@ CONTAINS
     INTEGER :: ii
 
 
-    !
-    OPEN(UNIT = 201, file = './data/results_params.txt')
-    WRITE(201,'(3I10)') nr, ntheta, nphi
-    WRITE(201,'(2ES15.7)') r0, rt
-    WRITE(201,'(3I10)') nx, ny, nz
-    WRITE(201,'(6ES15.7)') xmin, xmax, ymin, ymax, zmin, zmax
-    WRITE(201,'(I10)') nv
-    WRITE(201,'(ES15.7)') vmax 
-    CLOSE(201)
+!!$    !
+!!$    OPEN(UNIT = 201, file = './data/results_params.txt')
+!!$    WRITE(201,'(3I10)') nr, ntheta, nphi
+!!$    WRITE(201,'(2ES15.7)') r0, rt
+!!$    WRITE(201,'(3I10)') nx, ny, nz
+!!$    WRITE(201,'(6ES15.7)') xmin, xmax, ymin, ymax, zmin, zmax
+!!$    WRITE(201,'(I10)') nv
+!!$    WRITE(201,'(ES15.7)') vmax 
+!!$    CLOSE(201)
 
 
     !
