@@ -176,9 +176,7 @@ CONTAINS
     INTEGER :: ncells
     ncells = nr*ntheta*nphi
 
-    
     ! reduce results
-
     CALL mpi_reduce(res_n, res2_n, ncells, &
          MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
     CALL mpi_reduce(res_v, res2_v, ncells*3, &
@@ -193,7 +191,6 @@ CONTAINS
          MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
     CALL mpi_reduce(res_hist_vx, res2_hist_vx, nv, &
          MPI_DOUBLE_PRECISION, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
-
 
     ! compute the average
     IF (taskid == 0) THEN

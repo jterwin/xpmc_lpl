@@ -474,9 +474,7 @@ CONTAINS
        WRITE(*,*) "reading previous solution"
        OPEN(UNIT=202, file = './data/results_cell_nut.txt')
        DO ir = 1,nr
-          WRITE(*,*) ir
           DO it = 1,ntheta
-             WRITE(*,*) it
              DO ip = 1,nphi
                 READ(202,'(11ES15.7)') res_n(ir,it,ip), res_v(ir,it,ip,:), res_v2(ir,it,ip,:), &
                      res_t(ir,it,ip,:)
