@@ -102,6 +102,10 @@ CONTAINS
     dely = (ymax-ymin)/ny
     delz = (zmax-zmin)/nz
 
+    WRITE(*,*) xmin, xmax
+    WRITE(*,*) ymin, ymax
+    WRITE(*,*) zmin, zmax
+
     !
     !
     !
