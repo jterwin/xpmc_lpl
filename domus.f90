@@ -134,6 +134,7 @@ CONTAINS
     res_n(:,:,:) = 0.0d0
     res_v(:,:,:,:) = 0.0d0
     res_v2(:,:,:,:) = 0.0d0
+    res_t(:,:,:,:) = 0.0d0
 
     res_nxy(:,:) = 0.0d0
 
@@ -295,11 +296,17 @@ CONTAINS
     ! use sums to compute n, T, v
     !
     DO ii = 1,3
-       res_v(:,:,:,ii) = res_v(:,:,:,ii)/DBLE(res_n(:,:,:))
-       res_v2(:,:,:,ii) = res_v2(:,:,:,ii)/DBLE(res_n(:,:,:))
-       res_t(:,:,:,ii) = (res_v2(:,:,:,ii) - res_v(:,:,:,ii)**2)*amu/rkb
+       WHERE (res_n .gt. 0.0d0)
+          res_v(:,:,:,ii) = res_v(:,:,:,ii)/DBLE(res_n(:,:,:))
+          res_v2(:,:,:,ii) = res_v2(:,:,:,ii)/DBLE(res_n(:,:,:))
+          res_t(:,:,:,ii) = (res_v2(:,:,:,ii) - res_v(:,:,:,ii)**2)*amu/rkb
+       ELSEWHERE
+          res_v(:,:,:,ii) = 0.0d0
+          res_v2(:,:,:,ii) = 0.0d0
+          res_t(:,:,:,ii) = 0.0d0
+       ENDWHERE
     ENDDO
-    res_t(:,:,:,4) = sum(res_t(:,:,:,:),dim=4)/3.0d0
+    res_t(:,:,:,4) = sum(res_t(:,:,:,1:3),dim=4)/3.0d0
 
     res_n(:,:,:) = res_n(:,:,:) / cell_volume(:,:,:) * W
 
