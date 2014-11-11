@@ -292,6 +292,7 @@ CONTAINS
     W = F*4*pi*r0**2*dt/N_particles
     !WRITE(*,*) F,W
 
+    
     !
     ! use sums to compute n, T, v
     !
@@ -326,9 +327,9 @@ CONTAINS
     DO ir = 1,nr
        DO it = 1,ntheta
           DO ip = 1,nphi
-
-             res_hist_vs(ir,it,ip,:) = res_hist_vs(ir,it,ip,:)/sum(res_hist_vs(ir,it,ip,:))
-
+             IF (SUM(res_hist_vs(ir,it,ip,:)) .gt. 0.0d0) THEN
+                res_hist_vs(ir,it,ip,:) = res_hist_vs(ir,it,ip,:)/SUM(res_hist_vs(ir,it,ip,:))
+             ENDIF
           ENDDO
        ENDDO
     ENDDO
