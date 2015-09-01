@@ -1,7 +1,7 @@
 MODULE photo_ionization
 
+  use constants, only: dp
   USE domus, ONLY: nr, ntheta, nphi
-
   IMPLICIT NONE
 
   !
@@ -10,7 +10,7 @@ MODULE photo_ionization
 
   !
   DOUBLE PRECISION :: flux_avg(nr,ntheta,nphi), col_avg(nr,ntheta,nphi)
-  DOUBLE PRECISION :: t_ion(nr,ntheta,nphi), dP_ion(nr,ntheta,nphi)
+  DOUBLE PRECISION :: t_ion_cell(nr,ntheta,nphi), dP_ion_cell(nr,ntheta,nphi)
 
   !
   DOUBLE PRECISION :: t_ion_thin, dP_ion_thin
@@ -19,9 +19,57 @@ MODULE photo_ionization
 CONTAINS
 
 
+  !
+  ! return logical true/false if particle is ionized this time step
+  !
+  FUNCTION is_ionized(x, r, rs)
+
+    USE constants, ONLY: AU
+    USE params, ONLY: r0, rt, r_orbit, dt
+
+    USE domus, ONLY: locate_cell_index
+
+    LOGICAL :: is_ionized
+    DOUBLE PRECISION, INTENT(IN) :: x(3), r, rs
+
+    INTEGER :: indr, indt, indp
+
+    DOUBLE PRECISION :: t_ion, dp, ran
+
+    IF (r .gt. r0 .and. r .lt. rt) THEN
+       CALL locate_cell_index(x,r,indr,indt,indp)
+
+       ! lookup tion *****NEED TO UPDATE******
+       t_ion = t_ion_cell(indr,indt,indp)
+       dp = 1-exp(-dt/t_ion)
+
+    ELSE
+
+       ! thin limit
+       t_ion = t_ion_thin * (rs/AU)**2
+       dp = 1-exp(-dt/t_ion)
+       !write(*,*) rs/AU, dp
+
+
+    ENDIF
+
+    CALL random_number(ran)
+
+    IF (ran .lt. dp) THEN
+       is_ionized = .true.
+    ELSE
+       is_ionized = .false.
+    ENDIF
+
+    RETURN
+
+  END FUNCTION is_ionized
+
+  
+
   SUBROUTINE init_ionization()
 
-    USE constants_mks, ONLY: cs
+    USE constants, ONLY: cs
     USE params, ONLY: F_ion, dt
 
     INTEGER :: n, io
@@ -109,9 +157,10 @@ CONTAINS
 
   SUBROUTINE update_ionization()
 
-    USE constants_mks, ONLY: AU
+    USE constants, ONLY: AU, cs
     USE params, ONLY: r_planet, r0, rt, r_orbit, F_ion, dt
     USE domus, ONLY: locate_cell_index, res_n
+    use ExtFiles, only: UVstruct, ReadUVstruct
 
     INTEGER :: NNX = 1001, NNY = 1001, NNZ = 1001
     DOUBLE PRECISION :: delx, dely, delz, delA
@@ -121,7 +170,18 @@ CONTAINS
     INTEGER :: ix, iy, iz
     INTEGER :: indr, indt, indp
 
+    INTEGER :: ir, ip, it
+
     INTEGER :: counts_avg(nr,ntheta,nphi)
+
+    integer :: ilam
+    type(uvstruct) :: solarvals
+  
+    call ReadUVstruct(solarvals)
+    do ilam = 1,solarvals%nlam
+       solarvals%sigma(ilam) = h2_xsec(cs/solarvals%lam(ilam)*1.0d9)*1e-4
+       write(*,'(F12.4,ES14.4,ES14.4)') solarvals%lam(ilam), solarvals%flux(ilam), solarvals%sigma(ilam)
+    end do
 
     flux_avg(:,:,:) = 0.0d0
     col_avg(:,:,:) = 0.0d0
@@ -135,11 +195,12 @@ CONTAINS
     ix = CEILING(NNX/4.0)
     iy = CEILING(NNY/2.0)
 
-    DO ix = 1,NNX
-       xyz(1) = (ix-0.5d0)*delx - rt
+    !DO ix = 1,NNX
+    xyz(1) = (ix-0.5d0)*delx - rt
+    xyz(1) = r_planet*1.1
        !write(*,*) ix
        
-       DO IY = 1,NNY
+       !DO IY = 1,NNY
           xyz(2) = (iy-0.5d0)*dely - rt
 
           n1 = 0.0d0
@@ -150,28 +211,31 @@ CONTAINS
              xyz(3) = (iz-0.5d0)*delz - rt
              
              r = SQRT(SUM(xyz(:)**2))
-             xyzs(3) = xyz(3)
+             xyzs(3) = xyz(3) + R_orbit
              rs = SQRT(SUM(xyzs(:)**2))
 
              IF (r .le. r_planet) THEN
                 colN = HUGE(colN)
-                !write(*,*) -2, colN, exp(-colN)
+                write(*,*) -2, colN, exp(-colN)
 
-             !ELSE IF (r .le. r0) THEN
+             ELSE IF (r .le. r0) THEN
+                tinv = sum(solarvals%flux*solarvals%sigma*exp(-colN*solarvals%sigma))*(AU/rs)**2
                 !write(*,*) -1, colN, sum(exp(-colN*sigma_solar))/npoints_solar
-
+                write(*,'(3I5,2F7.1,3ES12.3)') -1,-1,-1, r/r_planet, rs/r_planet, &
+                     colN, (t_ion_thin*(rs/AU)**2)*tinv !, flux_avg(indr,indt,indp)
              ELSE IF (r .le. rt) THEN
                 n1 = n2
                 CALL locate_cell_index(xyz,r,indr,indt,indp)   
                 n2 = res_n(indr,indt,indp)
                 
                 colN = colN + 0.5d0*(n1+n2)*delz
-                tinv = sum(flux_solar*sigma_solar*exp(-colN*sigma_solar))*(AU/rs)**2
+                tinv = sum(solarvals%flux*solarvals%sigma*exp(-colN*solarvals%sigma))*(AU/rs)**2
 
                 flux_avg(indr,indt,indp) = flux_avg(indr,indt,indp) + tinv
                 col_avg(indr,indt,indp) = col_avg(indr,indt,indp) + colN
                 counts_avg(indr,indt,indp) = counts_avg(indr,indt,indp) + 1
-                !WRITE(*,*) indr,indt,indp, r/r_planet, colN, (t_ion_thin*(rs/AU)**2)*tinv
+                WRITE(*,'(3I5,2F7.1,3ES12.3)') indr,indt,indp, r/r_planet, rs/r_planet, &
+                     colN, (t_ion_thin*(rs/AU)**2)*tinv, flux_avg(indr,indt,indp)
 
              !ELSE  !r>rt
                 !WRITE(*,*) 0
@@ -179,8 +243,8 @@ CONTAINS
              ENDIF
 
           ENDDO
-       ENDDO
-    ENDDO
+       !ENDDO
+    !ENDDO
 
     ! scale to average (where needed if NNX,NNy,NNz are too small, otherwise possible divide by zero)
     where (counts_avg .gt. 0)
@@ -192,8 +256,23 @@ CONTAINS
     endwhere
 
     ! compute used quatities
-    t_ion(:,:,:) = (1.0d0/F_ion)/flux_avg(:,:,:)
-    dP_ion(:,:,:) = 1.0d0 - exp(-dt/t_ion(:,:,:))
+    t_ion_cell(:,:,:) = (1.0d0/F_ion)/flux_avg(:,:,:)
+    dP_ion_cell(:,:,:) = 1.0d0 - exp(-dt/t_ion_cell(:,:,:))
+
+
+    !
+    !
+    OPEN(UNIT=300, file = './data/results_cell_tion.txt')
+    DO ir = 1,nr
+       DO it = 1,ntheta
+          DO ip = 1,nphi
+             WRITE(300,'(11ES15.7)') t_ion_cell(ir,it,ip), flux_avg(ir,it,ip), col_avg(ir,it,ip)
+          ENDDO
+       ENDDO
+    ENDDO
+    CLOSE(UNIT=300)
+
+    STOP
 
   END SUBROUTINE update_ionization
 
@@ -202,7 +281,7 @@ CONTAINS
   ! H ionization cross section from Hummer and Seaton 1963
   FUNCTION h2_xsec(x)
 
-    USE constants_mks, ONLY: pi, hplnk, eV, E0
+    USE constants, ONLY: pi, hplnk, eV, E0
 
     DOUBLE PRECISION :: h2_xsec
     DOUBLE PRECISION, INTENT(IN) :: x
@@ -229,48 +308,5 @@ CONTAINS
   END FUNCTION h2_xsec
 
 
-
-  FUNCTION is_ionized(x, r, rs)
-
-    USE constants_mks, ONLY: AU
-    USE params, ONLY: r0, rt, r_orbit, dt
-
-    USE domus, ONLY: locate_cell_index
-
-    LOGICAL :: is_ionized
-    DOUBLE PRECISION, INTENT(IN) :: x(3), r, rs
-
-    INTEGER :: indr, indt, indp
-
-    DOUBLE PRECISION :: t_ion, dp, ran
-
-    IF (r .gt. r0 .and. r .lt. rt) THEN
-       CALL locate_cell_index(x,r,indr,indt,indp)
-
-       ! lookup tion *****NEED TO UPDATE******
-       t_ion = t_ion_thin * (rs/AU)**2
-       dp = 1-exp(-dt/t_ion)
-
-    ELSE
-
-       ! thin limit
-       t_ion = t_ion_thin * (rs/AU)**2
-       dp = 1-exp(-dt/t_ion)
-       !write(*,*) rs/AU, dp
-
-
-    ENDIF
-
-    CALL random_number(ran)
-
-    IF (ran .lt. dp) THEN
-       is_ionized = .true.
-    ELSE
-       is_ionized = .false.
-    ENDIF
-
-    RETURN
-
-  END FUNCTION is_ionized
 
 END MODULE photo_ionization

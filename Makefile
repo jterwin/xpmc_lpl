@@ -6,7 +6,7 @@ FLAGS = -O2
 #FC = ifort
 #FLAGS = -Ofast
 
-OBJ = constants_mks.o params.o alea.o subs.o domus.o photo_ionization.o fascis.o
+OBJ = constants.o subs.o ExtFiles.o alea.o params.o domus.o photo_ionization.o fascis.o
 
 
 ## executables

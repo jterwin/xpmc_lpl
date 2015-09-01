@@ -1,5 +1,6 @@
 MODULE fascis
 
+  use constants, only: dp
   IMPLICIT NONE
 
 
@@ -27,7 +28,7 @@ CONTAINS
 
   SUBROUTINE move_particle(x,v,r,xs,rs)
 
-    USE constants_mks, only: Gcnst
+    USE constants, only: Gcnst
     USE params, ONLY: dt, r_orbit, alpha, beta, omega
 
     DOUBLE PRECISION, INTENT(INOUT) :: x(3), v(3), r, xs(3), rs

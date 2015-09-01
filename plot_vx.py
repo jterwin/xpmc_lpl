@@ -31,5 +31,5 @@ ax.semilogy(vs/vt0,1/np.sqrt(2.0*np.pi)*np.exp(-0.5*(vs/vt0)**2),'k--')
 
 
 plt.savefig('hist_vx.eps')
-#plt.show()
+plt.show()
 

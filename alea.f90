@@ -11,6 +11,8 @@
 
 MODULE alea
 
+  use constants, only: dp
+
   IMPLICIT NONE
 
 CONTAINS

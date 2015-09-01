@@ -1,6 +1,6 @@
 MODULE params
 
-  use constants_mks
+  use constants
   implicit none
 
 

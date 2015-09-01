@@ -61,4 +61,4 @@ plt.colorbar(c)
 
 plt.savefig('denxy.eps')
 
-#plt.show()
+plt.show()

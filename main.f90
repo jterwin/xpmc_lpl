@@ -1,7 +1,6 @@
 PROGRAM xpmc
 
-
-  USE constants_mks
+  use constants, only: dp
   USE params
   USE alea, ONLY: init_alea
   USE domus, ONLY: init_domus, scale_results, write_results, read_results

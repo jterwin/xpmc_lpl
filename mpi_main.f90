@@ -1,11 +1,12 @@
 PROGRAM xpmc
 
-
-  USE constants_mks
+  use constants, only: dp
   USE params
   USE alea, ONLY: init_alea
   USE domus, ONLY: init_domus, scale_results, write_results, read_results
-  USE photo_ionization, ONLY: init_ionization, update_ionization
+  USE photo_ionization, ONLY: init_ionization, update_ionization, h2_xsec
+
+  use ExtFiles, only: UVstruct, ReadUVstruct
 
   USE mpi
   
@@ -13,7 +14,11 @@ PROGRAM xpmc
 
 !  INCLUDE 'mpif.h'
 
+  
   INTEGER :: ierr, taskid, numtasks
+
+  integer :: nlam
+  type(uvstruct) :: solarvals
 
   
   ! get MPI information
@@ -29,6 +34,13 @@ PROGRAM xpmc
   CALL init_params()
   CALL init_alea(taskid)
   CALL init_domus()
+
+
+  call ReadUVstruct(solarvals)
+  do nlam = 1,solarvals%nlam
+     solarvals%sigma(nlam) = h2_xsec(cs/solarvals%lam(nlam)*1.0d9)*1e-4
+     write(*,'(F12.4,ES14.4,ES14.4)') solarvals%lam(nlam), solarvals%flux(nlam), solarvals%sigma(nlam)
+  end do
 
 
   ! these inits are only done on
@@ -82,7 +94,7 @@ CONTAINS
 
   SUBROUTINE my_bcast()
 
-    USE photo_ionization, ONLY: t_ion_thin, t_ion
+    USE photo_ionization, ONLY: t_ion_thin, t_ion_cell
     USE domus, ONLY: nr, ntheta, nphi
     
     INTEGER :: ncells
@@ -90,7 +102,7 @@ CONTAINS
 
     WRITE(*,*) taskid, t_ion_thin
     CALL MPI_Bcast(t_ion_thin, 1, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
-    CALL MPI_Bcast(t_ion, ncells, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
+    CALL MPI_Bcast(t_ion_cell, ncells, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
     WRITE(*,*) taskid, t_ion_thin
     
   END SUBROUTINE my_bcast

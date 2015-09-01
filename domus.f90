@@ -1,5 +1,7 @@
 MODULE domus
 
+  use constants, only: dp
+
   !USE params
 
   IMPLICIT NONE
@@ -55,7 +57,7 @@ CONTAINS
 
   SUBROUTINE init_domus()
 
-    USE constants_mks, ONLY: pi
+    USE constants, ONLY: pi
     USE params, ONLY: dt, r0, rt, vt0, r_orbit
     
     INTEGER :: ir, it, ip
@@ -155,7 +157,7 @@ CONTAINS
   !
   SUBROUTINE locate_cell_index(x,r,indr,indt,indp)
     
-    USE constants_mks, ONLY: pi
+    USE constants, ONLY: pi
     USE params, ONLY: r0
 
     DOUBLE PRECISION, INTENT(IN) :: x(3), r
@@ -284,7 +286,7 @@ CONTAINS
 
   SUBROUTINE scale_results()
 
-    USE constants_mks, ONLY: pi, amu, rkb
+    USE constants, ONLY: pi, amu, rkb
     USE params, ONLY: r0, n0, vt0, dt, n_particles
 
     DOUBLE PRECISION :: F, W
@@ -390,7 +392,7 @@ CONTAINS
           ENDDO
        ENDDO
     ENDDO
-    CLOSE(UNIT=202)
+    CLOSE(UNIT=200)
 
 
     !

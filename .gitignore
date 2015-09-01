@@ -1,5 +1,9 @@
 .gitignore
 
+*.x
 *.o
 *.mod
-xp.mc
+
+
+*.eps
+*.h5

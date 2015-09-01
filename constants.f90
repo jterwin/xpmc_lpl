@@ -1,4 +1,6 @@
-MODULE constants_mks
+MODULE constants
+
+  integer, parameter :: dp = kind(1.d0)
 
   !                                                                  
   ! .. geometrical and physical constants in cgs units               
@@ -42,4 +44,4 @@ MODULE constants_mks
   DOUBLE PRECISION, PARAMETER :: ten   = 10.0d0
 
 
-END MODULE constants_mks
+END MODULE constants

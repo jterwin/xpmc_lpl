@@ -47,4 +47,4 @@ t = np.linspace(0,6.3)
 ax.plot(73.6*np.cos(t)-73.6,73.6*np.sin(t),'k--')
 
 plt.savefig('colxy.eps')
-#plt.show()
+plt.show()
