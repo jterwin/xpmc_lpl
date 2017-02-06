@@ -64,7 +64,7 @@ program xpmc
   call write_results('restart.h5')
   call write_ionization('restart.h5')
   
-  call write_results('restart.txt')
+  !call write_results('restart.txt')
 
 
 

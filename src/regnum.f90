@@ -113,6 +113,9 @@ module regnum
   integer :: staryz_sums_colnv(staryz_nv)   !< counts for vx histogram (for entire disc)
   real(dp) :: staryz_colnv(staryz_nv)   !< MC result for vx histogram (for entire disc)
 
+  !integer :: staryz_sums_colnvx(staryz_ny, staryz_nz)
+  !integer :: staryz_colnvx(staryz_ny, staryz_nz)
+  
 !!$  integer, parameter :: nxs = 20
 !!$  integer ::  sums_hist2_vs(nxs, nxs, nv)
 !!$  real(dp) :: res_hist2_vs(nxs, nxs, nv)
@@ -486,190 +489,110 @@ contains
   !
   subroutine write_results_hdf(filename, groupname)
 
-    use hdf5
+    use hdf5_utils
     
-    character(len=*), intent(in) :: filename   !< the filename
+    character(len=*), intent(in) :: filename              !< the filename
     character(len=*), intent(in), optional :: groupname   !< the subgroup name
 
-    integer(HID_T) :: file_id, group_id, dset_id, dspace_id, attr_id
-    integer(HSIZE_T) :: dims(4)
-    integer :: rank
+    integer(HID_T) :: file_id, group_id, loc_id
     logical :: link_exists
-    integer :: hdferr
 
-    real(dp) :: r(plrtp_nr), theta(plrtp_ntheta), phi(plrtp_nphi)
-    real(dp) :: x(plxyz_nx), y(plxyz_ny), z(plxyz_nz)
-    real(dp) :: v
-    integer :: ir, it, ip, ix, iy, iz, iv
+    ! bin edges
+    real(dp), allocatable :: r(:), theta(:), phi(:), x(:), y(:), z(:), v(:)
+    integer :: ii
 
-    iv = 10
-    v=10
 
-    
-    call H5open_f(hdferr)
-    write(*,*) "writing to hdf file"
-    write(*,*) filename
-
+    ! 
+    write(*,*) "writing to hdf file " // filename
     
     ! open file
-    call H5Fcreate_F(filename, H5F_ACC_TRUNC_F, file_id, hdferr)
+    call hdf_open_file(file_id,  filename, STATUS='NEW')
 
     ! open group
     if (present(groupname)) then
-       call h5lexists_f(file_id, groupname, link_exists, hdferr)
+       call hdf_exists(file_id, groupname, link_exists)
        if (link_exists) then
-          call H5Gopen_f(file_id, groupname, group_id, hdferr)
+          call hdf_open_group(file_id, groupname, group_id)
        else
-          call H5Gcreate_f(file_id, groupname, group_id, hdferr)
+          call hdf_create_group(file_id, groupname)
+          call hdf_open_group(file_id, groupname, group_id)
        endif
+       loc_id = group_id   ! will write to the group
     else
-       call H5Gopen_f(file_id, "/", group_id, hdferr)
+       loc_id = file_id   ! otherwise write to file root
     end if
-    if (hdferr < 0) then
-       write(*,*) "write_results_hdf: problem opening group"
-       stop
-    end if
+
 
     ! write parameters
-    call H5Screate_f(H5S_SCALAR_f, dspace_id, hdferr);
-    rank = 1
-    dims(1:rank) = (/ 1 /)
-    call H5Acreate_f(group_id, "R_planet", H5T_NATIVE_DOUBLE, dspace_id, attr_id, hdferr);
-    call H5Awrite_f(attr_id, H5T_NATIVE_DOUBLE, R_planet, dims(1:rank), hdferr);
-    call H5Acreate_f(group_id, "R_star", H5T_NATIVE_DOUBLE, dspace_id, attr_id, hdferr);
-    call H5Awrite_f(attr_id, H5T_NATIVE_DOUBLE, R_star, dims(1:rank), hdferr);
-    call H5Acreate_f(group_id, "R_orbit", H5T_NATIVE_DOUBLE, dspace_id, attr_id, hdferr);
-    call H5Awrite_f(attr_id, H5T_NATIVE_DOUBLE, R_orbit, dims(1:rank), hdferr);
+    call hdf_write_attribute(loc_id, "", "R_planet", R_planet)
+    call hdf_write_attribute(loc_id, "", "R_star", R_star)
+    call hdf_write_attribute(loc_id, "", "R_orbit", R_orbit)
+
+
+    !
+    ! write out plrtp group
+    !
+
+    ! create group
+    call hdf_create_group(loc_id, "plrtp")
+    
+    ! write r, theta, phi
+    allocate( r(0:plrtp_nr), theta(0:plrtp_ntheta), phi(0:plrtp_nphi) )
+    forall (ii = 0:plrtp_nr)         r(ii) = r0 + real(ii,dp)*plrtp_delr
+    forall (ii = 0:plrtp_ntheta) theta(ii) = real(ii,dp)*plrtp_deltheta
+    forall (ii = 0:plrtp_nphi)     phi(ii) = real(ii,dp)*plrtp_delphi
+    call hdf_write_dataset(loc_id, "plrtp/r", r)
+    call hdf_write_dataset(loc_id, "plrtp/theta", theta)
+    call hdf_write_dataset(loc_id, "plrtp/phi", phi)
+    deallocate( r, theta, phi )
+    
+    ! write datasets: plrtp_n, plrtp_v, plrtp_t
+    call hdf_write_dataset(loc_id, "plrtp/n", plrtp_n)
+    call hdf_write_dataset(loc_id, "plrtp/v", plrtp_v)
+    call hdf_write_dataset(loc_id, "plrtp/T", plrtp_t)
+
+    ! write vs, plrtp_vs 
+    allocate( v(0:plrtp_nvs) )
+    forall (ii = 0:plrtp_nvs) v(ii) = plrtp_vsmin + real(ii,dp)*plrtp_delvs
+    call hdf_write_dataset(loc_id, "plrtp/vs_grid", v)
+    deallocate( v )
+    call hdf_write_dataset(loc_id, "plrtp/vs", plrtp_vs)
+    
+    !
+    ! write out plxyz group
+    !
+
+    ! create group
+    call hdf_create_group(loc_id, "plxyz")
+
+    ! write x, y, z
+    allocate( x(0:plxyz_nx), y(0:plxyz_ny), z(0:plxyz_nz) )
+    forall (ii = 0:plxyz_nx) x(ii) = plxyz_xmin + real(ii,dp)*plxyz_delx
+    forall (ii = 0:plxyz_ny) y(ii) = plxyz_ymin + real(ii,dp)*plxyz_dely
+    forall (ii = 0:plxyz_nz) z(ii) = plxyz_zmin + real(ii,dp)*plxyz_delz
+    call hdf_write_dataset(loc_id, "plxyz/x", x)
+    call hdf_write_dataset(loc_id, "plxyz/y", y)
+    call hdf_write_dataset(loc_id, "plxyz/z", z)
+    deallocate( x, y, z )
+
+    ! write datasets: plxyz_colnxy, plxyz_colnyz, plxyz_colnxz
+    call hdf_write_dataset(loc_id, "plxyz/colnxy", plxyz_colnxy)
+    call hdf_write_dataset(loc_id, "plxyz/colnyz", plxyz_colnyz)
+    call hdf_write_dataset(loc_id, "plxyz/colnxz", plxyz_colnxz)
 
     
-    ! write r
-    do ir = 1, plrtp_nr
-       r(ir) = r0 + real(ir-1)*plrtp_delr
-    enddo
-    rank = 1
-    dims(1:rank) = (/ plrtp_nr /)
-    call H5Screate_simple_f(rank, dims(1:rank), dspace_id, hdferr)
-    call H5Dcreate_f(group_id, "plrtp_r", H5T_NATIVE_DOUBLE, dspace_id, dset_id, hdferr)
-    call H5Dwrite_f(dset_id, H5T_NATIVE_DOUBLE, r, dims(1:rank), hdferr)
-    call H5Dclose_f(dset_id, hdferr)
-
-    ! write theta
-    do it = 1, plrtp_ntheta
-       theta(it) = (real(it,dp)-0.5_dp)*plrtp_deltheta
-    enddo
-    rank = 1
-    dims(1:rank) = (/ plrtp_ntheta /)
-    call H5Screate_simple_f(rank, dims(1:rank), dspace_id, hdferr)
-    call H5Dcreate_f(group_id, "plrtp_theta", H5T_NATIVE_DOUBLE, dspace_id, dset_id, hdferr)
-    call H5Dwrite_f(dset_id, H5T_NATIVE_DOUBLE, theta, dims(1:rank), hdferr)
-    call H5Dclose_f(dset_id, hdferr)
-
-    ! write phi
-    do ip = 1, plrtp_nphi
-       phi(ip) = (real(ip,dp)-0.5_dp)*plrtp_delphi
-    enddo
-    rank = 1
-    dims(1:rank) = (/ plrtp_nphi /)
-    call H5Screate_simple_f(rank, dims(1:rank), dspace_id, hdferr)
-    call H5Dcreate_f(group_id, "plrtp_phi", H5T_NATIVE_DOUBLE, dspace_id, dset_id, hdferr)
-    call H5Dwrite_f(dset_id, H5T_NATIVE_DOUBLE, phi, dims(1:rank), hdferr)
-    call H5Dclose_f(dset_id, hdferr)
-    
-    ! write plrtp_n
-    rank = 3
-    dims(1:rank) = (/ plrtp_nr, plrtp_ntheta, plrtp_nphi /)
-    call H5Screate_simple_f(rank, dims(1:rank), dspace_id, hdferr)
-    call H5Dcreate_f(group_id, "plrtp_n", H5T_NATIVE_DOUBLE, dspace_id, dset_id, hdferr)
-    call H5Dwrite_f(dset_id, H5T_NATIVE_DOUBLE, plrtp_n, dims(1:rank), hdferr)
-    call H5Dclose_f(dset_id, hdferr)
-
-    ! write plrtp_v
-    rank = 4
-    dims(1:rank) = (/ plrtp_nr, plrtp_ntheta, plrtp_nphi, 3 /)
-    call H5Screate_simple_f(rank, dims(1:rank), dspace_id, hdferr)
-    call H5Dcreate_f(group_id, "plrtp_v", H5T_NATIVE_DOUBLE, dspace_id, dset_id, hdferr)
-    call H5Dwrite_f(dset_id, H5T_NATIVE_DOUBLE, plrtp_v, dims(1:rank), hdferr)
-    call H5Dclose_f(dset_id, hdferr)
-
-    ! write plrtp_t
-    rank = 4
-    dims(1:rank) = (/ plrtp_nr, plrtp_ntheta, plrtp_nphi, 4 /)
-    call H5Screate_simple_f(rank, dims(1:rank), dspace_id, hdferr)
-    call H5Dcreate_f(group_id, "plrtp_t", H5T_NATIVE_DOUBLE, dspace_id, dset_id, hdferr)
-    call H5Dwrite_f(dset_id, H5T_NATIVE_DOUBLE, plrtp_t, dims(1:rank), hdferr)
-    call H5Dclose_f(dset_id, hdferr)
-
-    ! write vs (todo)
-    ! write plrtp_vs (todo)
-    
-
-    
-    ! write x
-    do ix = 1, plxyz_nx
-       x(ix) = plxyz_xmin + real(ix-1)*plxyz_delx
-    enddo
-    rank = 1
-    dims(1:rank) = (/ plxyz_nx /)
-    call H5Screate_simple_f(rank, dims(1:rank), dspace_id, hdferr)
-    call H5Dcreate_f(group_id, "plxyz_x", H5T_NATIVE_DOUBLE, dspace_id, dset_id, hdferr)
-    call H5Dwrite_f(dset_id, H5T_NATIVE_DOUBLE, x, dims(1:rank), hdferr)
-    call H5Dclose_f(dset_id, hdferr)
-
-    ! write y
-    do iy = 1, plxyz_ny
-       y(iy) = plxyz_ymin + real(iy-1)*plxyz_dely
-    enddo
-    rank = 1
-    dims(1:rank) = (/ plxyz_ny /)
-    call H5Screate_simple_f(rank, dims(1:rank), dspace_id, hdferr)
-    call H5Dcreate_f(group_id, "plxyz_y", H5T_NATIVE_DOUBLE, dspace_id, dset_id, hdferr)
-    call H5Dwrite_f(dset_id, H5T_NATIVE_DOUBLE, y, dims(1:rank), hdferr)
-    call H5Dclose_f(dset_id, hdferr)
-
-    ! write z
-    do iz = 1, plxyz_nz
-       z(iz) = plxyz_zmin + real(iz-1)*plxyz_delz
-    enddo
-    rank = 1
-    dims(1:rank) = (/ plxyz_nz /)
-    call H5Screate_simple_f(rank, dims(1:rank), dspace_id, hdferr)
-    call H5Dcreate_f(group_id, "plxyz_z", H5T_NATIVE_DOUBLE, dspace_id, dset_id, hdferr)
-    call H5Dwrite_f(dset_id, H5T_NATIVE_DOUBLE, z, dims(1:rank), hdferr)
-    call H5Dclose_f(dset_id, hdferr)
-    
-    ! write plxyz_colnxy
-    rank = 2
-    dims(1:rank) = (/ plxyz_nx, plxyz_ny /)
-    call H5Screate_simple_f(rank, dims(1:rank), dspace_id, hdferr)
-    call H5Dcreate_f(group_id, "plxyz_colnxy", H5T_NATIVE_DOUBLE, dspace_id, dset_id, hdferr)
-    call H5Dwrite_f(dset_id, H5T_NATIVE_DOUBLE, plxyz_colnxy, dims(1:rank), hdferr)
-    call H5Dclose_f(dset_id, hdferr)
-
-    ! write plxyz_colnyz
-    rank = 2
-    dims(1:rank) = (/ plxyz_ny, plxyz_nz /)
-    call H5Screate_simple_f(rank, dims(1:rank), dspace_id, hdferr)
-    call H5Dcreate_f(group_id, "plxyz_colnyz", H5T_NATIVE_DOUBLE, dspace_id, dset_id, hdferr)
-    call H5Dwrite_f(dset_id, H5T_NATIVE_DOUBLE, plxyz_colnyz, dims(1:rank), hdferr)
-    call H5Dclose_f(dset_id, hdferr)
-
-    ! write plxyz_colnxz
-    rank = 2
-    dims(1:rank) = (/ plxyz_nx, plxyz_nz /)
-    call H5Screate_simple_f(rank, dims(1:rank), dspace_id, hdferr)
-    call H5Dcreate_f(group_id, "plxyz_colnxz", H5T_NATIVE_DOUBLE, dspace_id, dset_id, hdferr)
-    call H5Dwrite_f(dset_id, H5T_NATIVE_DOUBLE, plxyz_colnxz, dims(1:rank), hdferr)
-    call H5Dclose_f(dset_id, hdferr)
+    !
+    ! write out staryz group
+    !
 
 
-    ! write staryz (todo)
-    
-    
-    ! Close FORTRAN interface.
-    call H5Gclose_f(group_id, hdferr)
-    call H5Fclose_f(file_id, hdferr)
 
-    !call H5close_f(hdferr)
+
+    ! close file
+!!$    call hdf_exists(file_id, "plxyz/", link_exists)
+!!$    call hdf_exists(file_id, "plxyz/colnxy", link_exists)
+!!$    call hdf_exists(file_id, "group1/subgroup2/somedata", link_exists)
+    call hdf_close_file(file_id)
 
   end subroutine write_results_hdf
 
