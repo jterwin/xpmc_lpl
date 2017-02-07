@@ -157,7 +157,52 @@ contains
        y=y+dy
     end do
   end subroutine polint
+
+
   
+  !
+  !> \brief interpolate from (xa, ya) to (xnew)
+  !
+  subroutine interp(xa, ya, xnew, ynew, opt_method)
+
+    real(dp), dimension(:), intent(in) :: xa   !< x data
+    real(dp), dimension(:), intent(in) :: ya   !< y date
+    real(dp), intent(in) :: xnew               !< new x value
+    real(dp), intent(out) :: ynew              !< interpolated y value at xnew
+    character, optional, intent(in) :: opt_method  !< interpolation method (polint4, linear)
+
+    integer :: i, j, m, ndata
+    real(dp) :: dy
+    character(len=16) :: method
+
+    ndata = size(xa)
+
+    if (xnew < xa(1) .or. xnew > xa(ndata)) then
+       stop "subs::interp: xnew is out of range"
+    endif
+
+    method = "polint4"
+    if (present(opt_method)) method = opt_method
+    
+    select case(method)
+       
+    case ('polint4')
+       m = 4
+       i = locate(xa, xnew)
+       j = min(max(i-(m-1)/2, 1), ndata+1-m)
+       call polint(xa(j:j+m-1), ya(j:j+m-1), xnew, ynew, dy)
+
+    case ('linear')
+       i = locate(xa, xnew)
+       ynew = ya(i) + ((xa(i+1)-xa(i))*(xnew-xa(i)))*(ya(i+1)-ya(i))
+
+    case default
+       stop "subs::interp: method not recognize"
+    end select
+
+  end subroutine interp
+
+
 
   !
   ! read_txt_array: reads text file and return array

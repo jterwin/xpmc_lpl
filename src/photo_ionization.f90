@@ -128,7 +128,7 @@ contains
     use regnum, ONLY: locate_cell_index, plrtp_n
 
     use ExtFiles, only: UVstruct, ReadUVstruct, Sol1Dstruct, ReadTommiSol
-    use subs, only: locate
+    use subs, only: interp
 
 !!$    integer :: NNX = 1000, NNY = 1000, NNZ = 1000
 !!$    integer :: NNX = 400, NNY = 400, NNZ = 400
@@ -145,7 +145,7 @@ contains
     integer :: indr, indt, indp
     integer :: counts_avg(plrtp_nr,plrtp_ntheta,plrtp_nphi)
 
-    integer :: ir, ip, it
+!!$    integer :: ir, ip, it
 
 
     write(*,*) ""
@@ -227,8 +227,9 @@ contains
 
                 else if (r < r0) then
                    n1 = n2
-                   indr = locate(tommisol%r, r/r_planet)
-                   n2 = tommisol%n_H(indr)
+!!$                   indr = locate(tommisol%r, r/r_planet)
+!!$                   n2 = tommisol%n_H(indr)
+                   call interp(tommisol%r, tommisol%n_H, r/R_planet, n2)
                    colN = colN + 0.5_dp*(n1+n2)*delx
                    tinv = sum(solarvals%flux*solarvals%sigma*exp(-colN*solarvals%sigma))*(AU/rs)**2
 
@@ -238,15 +239,24 @@ contains
 
                 else if (r < rt) then
                    n1 = n2
-                   call locate_cell_index(xyz,r,indr,indt,indp)   
+                   call locate_cell_index(xyz,r,indr,indt,indp)
                    n2 = plrtp_n(indr,indt,indp)
-                   !if (colN < 1.0e100_dp) then
+                   
+!!$                   if (colN < 1.0e50_dp) then
+!!$                      colN = colN + 0.5_dp*(n1+n2)*delx
+!!$                      tinv = sum(solarvals%flux*solarvals%sigma*exp(-colN*solarvals%sigma))*(AU/rs)**2
+!!$                      flux_avg(indr,indt,indp) = flux_avg(indr,indt,indp) + tinv
+!!$                      col_avg(indr,indt,indp) = col_avg(indr,indt,indp) + colN
+!!$                      counts_avg(indr,indt,indp) = counts_avg(indr,indt,indp) + 1
+!!$                   else
+!!$                      tinv = 0.0_dp
+!!$                      flux_avg(indr,indt,indp) = 0
+!!$                      col_avg(indr,indt,indp) = col_avg(indr,indt,indp) + colN
+!!$                      counts_avg(indr,indt,indp) = counts_avg(indr,indt,indp) + 1
+!!$                   endif
+
                    colN = colN + 0.5_dp*(n1+n2)*delx
                    tinv = sum(solarvals%flux*solarvals%sigma*exp(-colN*solarvals%sigma))*(AU/rs)**2
-                   !else
-                   !   tinv = 0.0_dp
-                   !endif
-
                    flux_avg(indr,indt,indp) = flux_avg(indr,indt,indp) + tinv
                    col_avg(indr,indt,indp) = col_avg(indr,indt,indp) + colN
                    counts_avg(indr,indt,indp) = counts_avg(indr,indt,indp) + 1

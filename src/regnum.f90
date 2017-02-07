@@ -61,9 +61,9 @@ module regnum
   !>  \defgroup plxyz Planet views in xyz coordinates
   !>  \{
   ! column grid properties
-  integer, parameter :: plxyz_nx = 500
-  integer, parameter :: plxyz_ny = 200
-  integer, parameter :: plxyz_nz = 200
+  integer, parameter :: plxyz_nx = 1000
+  integer, parameter :: plxyz_ny = 400
+  integer, parameter :: plxyz_nz = 400
 
   real(dp), parameter :: plxyz_xmin = -3.5_dp*R_orbit
   real(dp), parameter :: plxyz_xmax = 1.5_dp*R_orbit
@@ -266,12 +266,24 @@ contains
 
     use constants, only: pi, amu, rkb
     use params, only: n0, dt, n_particles
+    use ExtFiles, only: Sol1Dstruct, ReadTommiSol
+    use subs, only: interp
 
     real(dp) :: F, W
-    real(dp) :: cell_rb(0:plrtp_nr)
-    real(dp) :: cell_volume(plrtp_nr,plrtp_ntheta,plrtp_nphi)
-    integer :: ir,it,ip
-    integer :: ii
+    real(dp) :: cell_rb(0:plrtp_nr), cell_volume(plrtp_nr,plrtp_ntheta,plrtp_nphi)
+    integer :: ir, it, ip, ii, is
+
+    type(Sol1Dstruct) :: tommisol
+    integer, parameter :: N_tab = 100
+    real(dp) :: r_tab(N_tab), coln_tab(N_tab)
+    
+    integer :: nstep
+    real(dp) :: s, s_top, ds, rs, ns
+    integer :: MMX1, MMX2, MMY1, MMY2, MMZ1, MMZ2
+    real(dp) :: xmin, ymin, zmin, xc, yc, zc, r, coln, coln_sum
+    integer :: mx, my, mz, ix, iy, iz, count
+    
+
 
     !
     F = n0*vt0/sqrt(2.0_dp*pi)
@@ -320,14 +332,163 @@ contains
        enddo
     enddo
 
+
+    !
+    ! plxyz (add coln between R_planet and R0)
+    !
     
-    ! staryz
     plxyz_colnxy(:,:) = plxyz_colnxy(:,:) * (W/plxyz_delx/plxyz_dely)
     plxyz_colnyz(:,:) = plxyz_colnyz(:,:) * (W/plxyz_dely/plxyz_delz)
     plxyz_colnxz(:,:) = plxyz_colnxz(:,:) * (W/plxyz_delx/plxyz_delz)
 
+    
+    ! create r_tab, coln_tab of ncol between R_planet and R0
+    call ReadTommiSol(tommisol)
+    tommisol%r(1) = 1.0_dp
+    
+    do ii = 1, N_tab
+       r_tab(ii) = R_planet + (R0-R_planet)*real(ii-1,dp)/real(N_tab-1,dp)
+       coln_tab(ii) = 0.0_dp
+    end do
+    
+    do ii = 1, N_tab-1
+       ! set up
+       s_top = sqrt(R0**2 - r_tab(ii)**2)
+       nstep = ceiling(s_top/1.0e6_dp)
+       ds = s_top/real(nstep)
 
-    ! staryz (todo, remove normalization->scale by W)
+       ! trapezoidal
+       call interp(tommisol%r, tommisol%n_H, r_tab(ii)/R_planet, ns)
+       coln_tab(ii) = coln_tab(ii) + 0.5_dp*ns*ds
+       do is = 1, nstep-1
+          s = real(is,dp)*ds
+          rs = sqrt(r_tab(ii)**2 + s**2)
+          call interp(tommisol%r, tommisol%n_H, rs/R_planet, ns)
+          coln_tab(ii) = coln_tab(ii) + ns*ds
+       end do
+       call interp(tommisol%r, tommisol%n_H, R0/R_planet, ns)
+       coln_tab(ii) = coln_tab(ii) + 0.5_dp*ns*ds
+       !write(*,'(I5,2ES12.4,I5, ES12.4)') ii, r_tab(ii)/R_planet, s_top/R_planet, nstep, coln_tab(ii)
+    end do
+
+    !ii = N_tab
+    !write(*,'(I5,2ES12.4,I5, ES12.4)') ii, r_tab(ii)/r_planet, 0.0_dp/r_planet, 0, coln_tab(ii)
+    
+    coln_tab = coln_tab*2.0_dp
+
+    
+    MMX1 = floor(-(r0+plxyz_xmin)/plxyz_delx)
+    MMX2 = floor((r0-plxyz_xmin)/plxyz_delx)
+    MMY1 = floor(-(r0+plxyz_ymin)/plxyz_dely)
+    MMY2 = floor((r0-plxyz_ymin)/plxyz_dely)
+    MMZ1 = floor(-(r0+plxyz_zmin)/plxyz_delz)
+    MMZ2 = floor((r0-plxyz_zmin)/plxyz_delz)
+
+!!$    write(*,'(A,2I5)') 'MMX', MMX1, MMX2
+!!$    write(*,'(A,2I5)') 'MMY', MMY1, MMY2
+!!$    write(*,'(A,2I5)') 'MMZ', MMZ1, MMZ2
+!!$    
+!!$    write(*,'(3F10.3)') (plxyz_xmin + MMX1*plxyz_delx)/R_planet, -r0/R_planet, (plxyz_xmin + (MMX1+1)*plxyz_delx)/R_planet
+!!$    write(*,'(3F10.3)') (plxyz_xmin + MMX2*plxyz_delx)/R_planet,  r0/R_planet, (plxyz_xmin + (MMX2+1)*plxyz_delx)/R_planet
+!!$    write(*,'(3F10.3)') (plxyz_ymin + MMY1*plxyz_dely)/R_planet, -r0/R_planet, (plxyz_ymin + (MMY1+1)*plxyz_dely)/R_planet
+!!$    write(*,'(3F10.3)') (plxyz_ymin + MMY2*plxyz_dely)/R_planet,  r0/R_planet, (plxyz_ymin + (MMY2+1)*plxyz_dely)/R_planet
+!!$    write(*,'(3F10.3)') (plxyz_zmin + MMZ1*plxyz_delz)/R_planet, -r0/R_planet, (plxyz_zmin + (MMZ1+1)*plxyz_delz)/R_planet
+!!$    write(*,'(3F10.3)') (plxyz_zmin + MMZ2*plxyz_delz)/R_planet,  r0/R_planet, (plxyz_zmin + (MMZ2+1)*plxyz_delz)/R_planet
+
+
+    ! fix plxyz_colnxy
+    do mx = MMX1, MMX2
+       do my = MMY1, MMY2
+          xmin = plxyz_xmin + mx*plxyz_delx
+          ymin = plxyz_ymin + my*plxyz_dely
+          count = 0
+          coln_sum = 0.0_dp
+          do ix = 1,20
+             do iy = 1,20
+                xc = xmin + (real(ix,dp)-0.5_dp)*plxyz_delx/20.0_dp
+                yc = ymin + (real(iy,dp)-0.5_dp)*plxyz_dely/20.0_dp
+                r = sqrt(xc**2+yc**2)
+                if ( (r > r_planet) .and. (r < r0) ) then
+                   call interp(r_tab, coln_tab, r, coln)
+                   coln_sum = coln_sum + coln
+                   count = count + 1
+                end if
+             end do
+          end do
+          if (count == 0) then
+             coln = 0.0_dp
+          else
+             coln = coln_sum/count
+          end if
+          !write(*,'(I5,I5,ES12.4)') mx, my, coln
+          plxyz_colnxy(mx+1,my+1) = plxyz_colnxy(mx+1,my+1) + coln
+       end do
+    end do
+
+    ! fix plxyz_colnyz
+    do my = MMY1, MMY2
+       do mz = MMZ1, MMZ2
+          ymin = plxyz_ymin + my*plxyz_dely
+          zmin = plxyz_zmin + mz*plxyz_delz
+          count = 0
+          coln_sum = 0.0_dp
+          do iy = 1,20
+             do iz = 1,20
+                yc = ymin + (real(iy,dp)-0.5_dp)*plxyz_dely/20.0_dp
+                zc = zmin + (real(iz,dp)-0.5_dp)*plxyz_delz/20.0_dp
+                r = sqrt(yc**2+zc**2)
+                if ( (r > r_planet) .and. (r < r0) ) then
+                   call interp(r_tab, coln_tab, r, coln)
+                   coln_sum = coln_sum + coln
+                   count = count+1
+                end if
+             end do
+          end do
+          if (count == 0) then
+             coln = 0.0_dp
+          else
+             coln = coln_sum/count
+          end if
+          !write(*,'(I5,I5,3ES12.4)') my, mz, ymin/R_planet, zmin/R_planet, coln
+          plxyz_colnyz(my+1,mz+1) = plxyz_colnyz(my+1,mz+1) + coln
+       end do
+    end do
+
+    ! fix plxyz_colnxz
+    do mx = MMX1, MMX2
+       do mz = MMZ1, MMZ2
+          xmin = plxyz_xmin + mx*plxyz_delx
+          zmin = plxyz_zmin + mz*plxyz_delz
+          count = 0
+          coln_sum = 0.0_dp
+          do ix = 1,20
+             do iz = 1,20
+                xc = xmin + (real(ix,dp)-0.5_dp)*plxyz_delx/20.0_dp
+                zc = zmin + (real(iz,dp)-0.5_dp)*plxyz_delz/20.0_dp
+                r = sqrt(xc**2+zc**2)
+                if ( (r > r_planet) .and. (r < r0) ) then
+                   call interp(r_tab, coln_tab, r, coln)
+                   coln_sum = coln_sum + coln
+                   count = count+1
+                end if
+             end do
+          end do
+          if (count == 0) then
+             coln = 0.0_dp
+          else
+             coln = coln_sum/count
+          end if
+          !write(*,'(I5,I5,ES12.4)') my, mz, coln
+          plxyz_colnxz(mx+1,mz+1) = plxyz_colnxz(mx+1,mz+1) + coln
+       end do
+    end do
+
+
+    !
+    ! staryz 
+    !
+
+    ! todo, remove normalization->scale by W
     staryz_colnv(:) = staryz_colnv(:)/sum(staryz_colnv(:))
 
 !!$    ! scale velocity histogram to be normalized

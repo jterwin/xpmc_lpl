@@ -16,16 +16,16 @@ module params
 
 
 
-  real(dp), parameter :: M_jupiter = 1.8986d27
-  real(dp), parameter :: R_jupiter = 69911.0d3
-  real(dp), parameter :: M_sun = 1.98855e30
-  real(dp), parameter :: R_sun = 6.955d8
+  real(dp), parameter :: M_jupiter = 1.8986e27_dp
+  real(dp), parameter :: R_jupiter = 69911.0e3_dp
+  real(dp), parameter :: M_sun = 1.98855e30_dp
+  real(dp), parameter :: R_sun = 6.955e8_dp
 
-  real(dp), parameter :: M_planet =  0.714_dp*M_jupiter
-  real(dp), parameter :: R_planet =   1.38_dp*R_jupiter
-  real(dp), parameter :: M_star =    1.148_dp*M_sun
-  real(dp), parameter :: R_star =      1.146*R_sun
-  real(dp), parameter :: R_orbit = 0.04747_dp*AU
+  real(dp), parameter :: M_planet = 0.714_dp*M_jupiter
+  real(dp), parameter :: R_planet = 1.38_dp*R_jupiter
+  real(dp), parameter :: M_star   = 1.148_dp*M_sun
+  real(dp), parameter :: R_star   = 1.146_dp*R_sun
+  real(dp), parameter :: R_orbit  = 0.04747_dp*AU
 
 
 

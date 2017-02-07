@@ -4,6 +4,8 @@ import numpy as np
 import matplotlib.pyplot as plt
 import h5py
 
+import matplotlib.patches as patches
+
 #from splotlib import plot_annulus
 from matplotlib.colors import LogNorm, Normalize
 
@@ -38,7 +40,7 @@ if False:
 
 
 
-if True:
+if False:
     print("density in xy plane")
 
     with h5py.File('restart.h5', 'r') as f:
@@ -70,7 +72,7 @@ if True:
 
         
         
-if True:
+if False:
     print("ionization rates in xy planes")
 
     with h5py.File('restart.h5', 'r') as f:
@@ -134,10 +136,14 @@ if True:
         colnxz = f['plxyz/colnxz'][:,:]
 
 
+    #print(len(y))
+    #print(y)
+
     # column density in xy plane (plotted with orbit)
     fig, ax = plt.subplots()
-    pc = ax.pcolormesh(x, y, colnxy, norm=LogNorm(vmin = 1e16, vmax=1e22) )
-    pc.cmap.set_over('k')
+    pc = ax.pcolormesh(x, y, colnxy, norm=LogNorm(vmin = 1e18, clip=True) )
+    #pc.cmap.set_over('k')
+    ax.add_patch(patches.Circle((0,0), 1, facecolor='k'))
     plt.colorbar(pc, ax=ax, extend='min')
 
     t = np.linspace(-1, 1)
@@ -153,11 +159,9 @@ if True:
 
 
     # column density in yz plane (plotted with sun)
-    colnyz[99:101,98:103] = 1.0e50
-    colnyz[98:103,99:101] = 1.0e50
     fig, ax = plt.subplots()
-    pc = ax.pcolormesh(y, z, colnyz, norm=LogNorm(vmin = 1e16, vmax=1e22) )
-    pc.cmap.set_over('k')
+    pc = ax.pcolormesh(y, z, colnyz, norm=LogNorm(vmin = 1e18) )
+    ax.add_patch(patches.Circle((0,0), 1, facecolor='k'))
     plt.colorbar(pc, ax=ax, extend='min')
 
     t = np.linspace(0, 2*np.pi)
@@ -173,8 +177,8 @@ if True:
 
     # column density in xz plane (plotted with sun)
     fig, ax = plt.subplots()
-    pc = ax.pcolormesh(x, z, colnxz, norm=LogNorm(vmin = 1e16, vmax=1e22) )
-    pc.cmap.set_over('k')
+    pc = ax.pcolormesh(x, z, colnxz, norm=LogNorm(vmin = 1e18) )
+    ax.add_patch(patches.Circle((0,0), 1, facecolor='k'))
     plt.colorbar(pc, ax=ax, extend='min')
     ax.set_xlim(-20,20)
     ax.set_ylim(-20,20)

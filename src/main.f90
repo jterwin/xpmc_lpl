@@ -56,11 +56,12 @@ program xpmc
   write(*,*) ""
   write(*,*) "sim-ing"
   call sim_particles()
+  
+  write(*,*) ""
+  write(*,*) "fixing"
   call scale_results()
 
 
-  write(*,*) ""
-  write(*,*) "fixing"
   call write_results('restart.h5')
   call write_ionization('restart.h5')
   
