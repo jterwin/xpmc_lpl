@@ -182,10 +182,10 @@ contains
     delA = dely*delz
 
     ! start the loop
-    !!ix = ceiling(NNX/4.0)
-    iy = ceiling(NNY/4.0)
-    iz = ceiling(NNZ/4.0)
-    iz = 132
+!!$    ix = ceiling(NNX/4.0)
+!!$    iy = ceiling(NNY/4.0)
+!!$    iz = ceiling(NNZ/4.0)
+!!$    iz = 132
 
     do iz = 1,NNZ
        xyz(3) = (iz-0.5_dp)*delz - rt
@@ -334,14 +334,6 @@ contains
 
 
 
-
-
-
-
-
-
-
-
 !!$ ****************************************************************************
 !!$
 !!$                             read/write results
@@ -360,20 +352,14 @@ contains
     integer :: len
 
     len = len_trim(filename)
-    !write(*,*) "len = ", len
-    !write(*,*) filename
 
     if (filename((len-2):len) == ".h5") then
-
        if (present(groupname)) then
           call write_ionization_hdf(filename, groupname)
        else
-
           call write_ionization_hdf(filename)
        end if
-
     else if (filename((len-3):len) == ".txt") then
-
        call write_ionization_txt(filename)
     end if
 
@@ -389,12 +375,15 @@ contains
 
     character(len=*), intent(in) :: filename   !< the filename 
 
+    character(len=128) :: filename_ion
     integer :: ir, it, ip
 
-    write(*,*) "writing ionization to text file"
+    !
+    filename_ion = filename(1:len_trim(filename)) // "_photoion.txt"
+    write(*,*) "writing photoionization to text file: " // trim(filename_ion)
 
     !
-    open(unit=300, file = './data/results_cell_tion.txt')
+    open(unit=300, file = filename_ion)
     do ir = 1, plrtp_nr
        do it = 1, plrtp_ntheta
           do ip = 1, plrtp_nphi
@@ -414,16 +403,14 @@ contains
 
     use hdf5_utils
 
-    character(len=*), intent(in) :: filename   !< the filename    
+    character(len=*), intent(in) :: filename             !< the hdf filename    
     character(len=*), intent(in), optional :: groupname  !< optional subgroup within hdf file
 
     integer(HID_T) :: file_id, loc_id, group_id
     logical :: link_exists
-    integer :: hdferr
-
 
     ! 
-    write(*,*) "writing to hdf file " // filename
+    write(*,*) "writing photoionization to hdf file " // filename
 
     ! open file
     call hdf_open_file(file_id,  filename, STATUS='OLD', ACTION='WRITE')
@@ -442,65 +429,25 @@ contains
        loc_id = file_id   ! otherwise write to file root
     end if
 
-
+    !
     call hdf_create_group(loc_id, "photo_ion")
 
+    !
     call hdf_write_dataset(loc_id, "photo_ion/t_ion", t_ion_cell)
     call hdf_write_dataset(loc_id, "photo_ion/dp_ion", dP_ion_cell)
     call hdf_write_dataset(loc_id, "photo_ion/flux_avg", flux_avg)
     call hdf_write_dataset(loc_id, "photo_ion/col_avg", col_avg)
 
+    !
     call hdf_write_dataset(loc_id, "photo_ion/t_ion_thin", t_ion_thin)
     call hdf_write_dataset(loc_id, "photo_ion/dp_ion_thin", dP_ion_thin)
 
+    ! close file
     call hdf_close_file(file_id)
-
-!!$
-!!$    ! write t_ion_cell
-!!$    write(*,*) "a"
-!!$    rank = 3
-!!$    dims(1:rank) = (/ plrtp_nr, plrtp_ntheta, plrtp_nphi /)
-!!$    call H5Screate_simple_f(rank, dims(1:rank), dspace_id, hdferr)
-!!$    call H5Dcreate_f(group_id, "t_ion", H5T_NATIVE_DOUBLE, dspace_id, dset_id, hdferr)
-!!$    call H5Dwrite_f(dset_id, H5T_NATIVE_DOUBLE, t_ion_cell, dims(1:rank), hdferr)
-!!$    call H5Dclose_f(dset_id, hdferr)
-!!$
-!!$    ! write dP_ion_cell
-!!$    write(*,*) "b"
-!!$    rank = 3
-!!$    dims(1:rank) = (/ plrtp_nr, plrtp_ntheta, plrtp_nphi /)
-!!$    call H5Screate_simple_f(rank, dims(1:rank), dspace_id, hdferr)
-!!$    call H5Dcreate_f(group_id, "dp_ion", H5T_NATIVE_DOUBLE, dspace_id, dset_id, hdferr)
-!!$    call H5Dwrite_f(dset_id, H5T_NATIVE_DOUBLE, dP_ion_cell, dims(1:rank), hdferr)
-!!$    call H5Dclose_f(dset_id, hdferr)
-!!$
-!!$    ! write flux_avg
-!!$    write(*,*) "c"
-!!$    rank = 3
-!!$    dims(1:rank) = (/ plrtp_nr, plrtp_ntheta, plrtp_nphi /)
-!!$    call H5Screate_simple_f(rank, dims(1:rank), dspace_id, hdferr)
-!!$    call H5Dcreate_f(group_id, "flux_avg", H5T_NATIVE_DOUBLE, dspace_id, dset_id, hdferr)
-!!$    call H5Dwrite_f(dset_id, H5T_NATIVE_DOUBLE, flux_avg, dims(1:rank), hdferr)
-!!$    call H5Dclose_f(dset_id, hdferr)
-!!$
-!!$    ! write col_avg
-!!$    write(*,*) "d"
-!!$    rank = 3
-!!$    dims(1:rank) = (/ plrtp_nr, plrtp_ntheta, plrtp_nphi /)
-!!$    call H5Screate_simple_f(rank, dims(1:rank), dspace_id, hdferr)
-!!$    call H5Dcreate_f(group_id, "col_avg", H5T_NATIVE_DOUBLE, dspace_id, dset_id, hdferr)
-!!$    call H5Dwrite_f(dset_id, H5T_NATIVE_DOUBLE, col_avg, dims(1:rank), hdferr)
-!!$    call H5Dclose_f(dset_id, hdferr)
-!!$
-!!$
-!!$    ! Close FORTRAN interface.
-!!$    call H5Gclose_f(group_id, hdferr)
-!!$    call H5Fclose_f(file_id, hdferr)
-!!$
-!!$    !call H5close_f(hdferr)
-!!$    
+  
   end subroutine write_ionization_hdf
 
+  
 !!$ ****************************************************************************
 !!$
 !!$                                 utilities
