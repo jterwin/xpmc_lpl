@@ -23,25 +23,26 @@ program xpmc
 
   ! load from 'inputs.txt'
   x_vdf(:) = -1.0_dp
-  open(unit=8,file="inputs.txt", status='OLD', recl=80, delim='APOSTROPHE')
-  read(unit=8,nml=run_inputs)
+  open(unit=8, file="inputs.txt", status='OLD', recl=80, delim='APOSTROPHE')
+  read(unit=8, nml=run_inputs)
   close(unit=8)
 
     ! interpret x_vdf
   nstep_vdf = count(x_vdf >= 0.0_dp)
-  if (nstep_vdf .gt. 1) then
-     FORALL(i=1:nstep_vdf) r_vdf(i) = 1.0_dp-0.5_dp*exp(-0.5_dp*x_vdf(i)**2)*(x_vdf(i)**2+2.0_dp)
+  if (nstep_vdf > 1) then
+     forall (i=1:nstep_vdf) r_vdf(i) = 1.0_dp-0.5_dp*exp(-0.5_dp*x_vdf(i)**2)*(x_vdf(i)**2+2.0_dp)
      r_vdf(nstep_vdf+1) = 1.0_dp
   else
      nstep_vdf = 1
      r_vdf(1) = 0.0_dp
      r_vdf(2) = 1.0_dp
   endif
-  FORALL(i=1:nstep_vdf) w_vdf(i) = r_vdf(i+1)-r_vdf(i)
-  
+  forall (i=1:nstep_vdf) w_vdf(i) = r_vdf(i+1)-r_vdf(i)
+
+  !
   !call init_params()
   call init_alea(0)
-  !call init_regnum()
+  call init_regnum()
   !call init_ionization()
 
   call read_results('tommi')

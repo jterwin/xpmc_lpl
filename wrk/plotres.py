@@ -91,7 +91,7 @@ if False:
     x = rmesh*np.cos(pmesh)
     y = rmesh*np.sin(pmesh)
     
-    fig, axs = plt.subplots(2,2, sharex=True, sharey=True)
+    fig, axs = plt.subplots(2, 2, sharex=True, sharey=True)
     
     pc = axs[0,0].pcolormesh(x, y, col_avg*1.26e-22,
                                  norm=LogNorm(vmin=1e-2, vmax=4, clip=True), cmap='Blues')
@@ -119,7 +119,7 @@ if False:
 
 
         
-if True:
+if False:
     print("column densities in xy, yz, and xz planes")
     
     with h5py.File('restart.h5', 'r') as f:
@@ -187,6 +187,94 @@ if True:
     if save_figures:
         plt.savefig('images/plxyz_colnxz.png')
 
+
+
+if False:
+    print("staryz: column densities in yz plane")
     
-plt.tight_layout()
+    with h5py.File('restart.h5', 'r') as f:
+        R_planet = f.attrs['R_planet']
+        R_star = f.attrs['R_star']
+        R_orbit = f.attrs['R_orbit']
+        
+        y = f['staryz/y']/R_planet
+        z = f['staryz/z']/R_planet
+        
+        colnyz = f['staryz/colnyz'][:,:]
+
+
+
+    # column density in yz plane (plotted with sun)
+    fig, ax = plt.subplots()
+    pc = ax.pcolormesh(y, z, colnyz, norm=LogNorm(vmin = 1e18) )
+    ax.add_patch(patches.Circle((0,0), 1, facecolor='k'))
+    plt.colorbar(pc, ax=ax, extend='min')
+
+    t = np.linspace(0, 2*np.pi)
+    L = R_star/R_planet
+    ax.plot(L*np.cos(t), L*np.sin(t), 'k:')
+
+    ax.set_title('Col Den in the yz plane')
+
+    if save_figures:
+        plt.savefig('images/staryz_colnyz.png')
+
+
+if True:
+    print("startran: column densities in yz plane")
+    
+    with h5py.File('restart.h5', 'r') as f:
+        R_planet = f.attrs['R_planet']
+        R_star = f.attrs['R_star']
+        R_orbit = f.attrs['R_orbit']
+        
+        y = f['startran/y']/R_planet
+        z = f['startran/z']/R_planet
+
+        ntrans = f['startran/ntrans'].value
+        ypos   = f['startran/ypos'][:]/R_planet
+        zpos   = f['startran/zpos'][:]/R_planet
+        colnyz = f['startran/colnyz'][:,:,:]
+
+
+
+    N = int(round(np.sqrt(ntrans)+0.49))
+    M = int(ntrans/N)
+    M = M + 1 if (M*N < ntrans) else M
+    print(M,N)
+
+    # column density in yz plane (plotted with sun)
+    fig, axs = plt.subplots(M,N) 
+    t = np.linspace(0, 2*np.pi)
+    L = R_star/R_planet
+    
+    for it in range(ntrans):
+        pc = axs.flat[it].pcolormesh(y, z, colnyz[it,:,:], norm=LogNorm(vmin = 1e18) )
+        
+        axs.flat[it].add_patch(patches.Circle((ypos[it],zpos[it]), 1, facecolor='k'))
+        axs.flat[it].plot(L*np.cos(t), L*np.sin(t), 'k:')
+
+        axs.flat[it].set_xlim(-L,L)
+        axs.flat[it].set_aspect('equal')
+        axs.flat[it].tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
+
+    # turn off other axes... 
+    for it in range(ntrans,axs.size):
+        axs.flat[it].axis('off')
+
+    # remove as much space between subplots as possible
+    fig.subplots_adjust(hspace=0.0, wspace=0.0)
+
+    # plot a single colorbar to the right
+    fig.subplots_adjust(right=0.8)
+    cbar_ax = fig.add_axes([0.85, 0.15, 0.05, 0.7])
+    fig.colorbar(pc, cax=cbar_ax, extend='min')
+
+
+    fig.suptitle('Col Den in transits')
+
+    if save_figures:
+        plt.savefig('images/startran_colnyz.png')
+
+
 plt.show()
