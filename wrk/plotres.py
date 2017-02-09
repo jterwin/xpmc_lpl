@@ -32,7 +32,7 @@ if False:
     pc = ax.pcolormesh(x, y, val_masked, ax=ax,
                            norm=LogNorm(vmin=1.0e10, vmax=den.max(), clip=True),
                            cmap='Blues')
-    plt.colorbar(pc, ax=ax, extend='min')
+    fig.colorbar(pc, ax=ax, extend='min')
     ax.set_title('n-density in x-y plane')
 
 
@@ -40,7 +40,7 @@ if False:
 
 
 
-if False:
+if True:
     print("density in xy plane")
 
     with h5py.File('restart.h5', 'r') as f:
@@ -62,7 +62,7 @@ if False:
     pc = ax.pcolormesh(x, y, val_masked,
                            norm=LogNorm(vmin=1.0e4, vmax=den.max(), clip=True),
                            cmap='Blues')
-    plt.colorbar(pc, ax=ax, extend='min')
+    fig.colorbar(pc, ax=ax, extend='min')
     ax.set_title('density in x-y plane')
 
     if save_figures:
@@ -72,7 +72,7 @@ if False:
 
         
         
-if False:
+if True:
     print("ionization rates in xy planes")
 
     with h5py.File('restart.h5', 'r') as f:
@@ -95,22 +95,22 @@ if False:
     
     pc = axs[0,0].pcolormesh(x, y, col_avg*1.26e-22,
                                  norm=LogNorm(vmin=1e-2, vmax=4, clip=True), cmap='Blues')
-    plt.colorbar(pc, ax=axs[0,0], extend='max')
+    fig.colorbar(pc, ax=axs[0,0], extend='max')
     axs[0,0].set_title('col-avg in x-y plane')
 
     pc = axs[0,1].pcolormesh(x, y, flux_avg,
                                  norm=LogNorm(), cmap='Blues_r')
-    plt.colorbar(pc, ax=axs[0,1], extend='min')
+    fig.colorbar(pc, ax=axs[0,1], extend='min')
     axs[0,1].set_title('flux-avg in x-y plane')
 
     pc = axs[1,0].pcolormesh(x, y, t_ion,
                                  norm=Normalize(vmin=2e4, vmax=1e5, clip=True), cmap='Blues')
-    plt.colorbar(pc, ax=axs[1,0], extend='max')
+    fig.colorbar(pc, ax=axs[1,0], extend='max')
     axs[1,0].set_title('t-ion in x-y plane')
 
     pc = axs[1,1].pcolormesh(x, y, dp_ion,
                                  norm=Normalize(vmin=0, vmax=dp_ion.max(), clip=True), cmap='Blues')
-    plt.colorbar(pc, ax=axs[1,1], extend='min')
+    fig.colorbar(pc, ax=axs[1,1], extend='min')
     axs[1,1].set_title('dp-ion in x-y plane')
 
     if save_figures:
@@ -119,7 +119,7 @@ if False:
 
 
         
-if False:
+if True:
     print("column densities in xy, yz, and xz planes")
     
     with h5py.File('restart.h5', 'r') as f:
@@ -144,7 +144,7 @@ if False:
     pc = ax.pcolormesh(x, y, colnxy, norm=LogNorm(vmin = 1e18, clip=True) )
     #pc.cmap.set_over('k')
     ax.add_patch(patches.Circle((0,0), 1, facecolor='k'))
-    plt.colorbar(pc, ax=ax, extend='min')
+    fig.colorbar(pc, ax=ax, extend='min')
 
     t = np.linspace(-1, 1)
     L = R_orbit/R_planet
@@ -162,7 +162,7 @@ if False:
     fig, ax = plt.subplots()
     pc = ax.pcolormesh(y, z, colnyz, norm=LogNorm(vmin = 1e18) )
     ax.add_patch(patches.Circle((0,0), 1, facecolor='k'))
-    plt.colorbar(pc, ax=ax, extend='min')
+    fig.colorbar(pc, ax=ax, extend='min')
 
     t = np.linspace(0, 2*np.pi)
     L = R_star/R_planet
@@ -179,7 +179,7 @@ if False:
     fig, ax = plt.subplots()
     pc = ax.pcolormesh(x, z, colnxz, norm=LogNorm(vmin = 1e18) )
     ax.add_patch(patches.Circle((0,0), 1, facecolor='k'))
-    plt.colorbar(pc, ax=ax, extend='min')
+    fig.colorbar(pc, ax=ax, extend='min')
     ax.set_xlim(-20,20)
     ax.set_ylim(-20,20)
     ax.set_title('Col Den in the xz plane')
@@ -208,7 +208,7 @@ if False:
     fig, ax = plt.subplots()
     pc = ax.pcolormesh(y, z, colnyz, norm=LogNorm(vmin = 1e18) )
     ax.add_patch(patches.Circle((0,0), 1, facecolor='k'))
-    plt.colorbar(pc, ax=ax, extend='min')
+    fig.colorbar(pc, ax=ax, extend='min')
 
     t = np.linspace(0, 2*np.pi)
     L = R_star/R_planet
@@ -220,7 +220,7 @@ if False:
         plt.savefig('images/staryz_colnyz.png')
 
 
-if True:
+if False:
     print("startran: column densities in yz plane")
     
     with h5py.File('restart.h5', 'r') as f:

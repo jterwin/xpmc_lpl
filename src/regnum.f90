@@ -132,9 +132,9 @@ module regnum
 !!$  real(dp), parameter :: startran_vmin = -10.0_dp*vt0
 !!$  real(dp), parameter :: startran_delv = (startran_vmax-startran_vmin)/startran_nv
 
-  integer, parameter :: startran_ntrans = 12
-  real(dp), parameter :: startran_thetamin = -0.1_dp
-  real(dp), parameter :: startran_thetamax = 0.1_dp
+  integer, parameter :: startran_ntrans = 31
+  real(dp), parameter :: startran_thetamin = -0.15_dp
+  real(dp), parameter :: startran_thetamax = 0.15_dp
   
   real(dp) :: startran_theta(startran_ntrans)
   real(dp) :: startran_xpos(startran_ntrans), startran_ypos(startran_ntrans), startran_zpos(startran_ntrans)
@@ -193,7 +193,8 @@ contains
        startran_rmatrix(3, 2, nt) = sin(startran_theta(nt))*sin(inc)
        startran_rmatrix(3, 3, nt) = cos(inc)
        
-       write(*,*) nt, startran_theta(nt), startran_xpos(nt)/R_planet, startran_ypos(nt)/R_planet, startran_zpos(nt)/R_planet
+       write(*,'(I5,4F10.3)') nt, startran_theta(nt), (startran_xpos(nt)-R_orbit)/R_planet, &
+            startran_ypos(nt)/R_planet, startran_zpos(nt)/R_planet
     end do
 
   end subroutine init_regnum
