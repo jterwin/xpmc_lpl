@@ -18,6 +18,16 @@ ifeq ($(FC),gfortran)
 
   FFLAGS += -J$(SRCDIR)
 
+  # add hdf5 support
+  LDLIBS = -lhdf5_fortran -lhdf5
+
+  # add include and library paths on Mac (for Macports paths)
+  UNAME_S := $(shell uname -s)
+  ifeq ($(UNAME_S),Darwin)
+    LDINC = -I/opt/local/include
+    LDFLAGS = -L/opt/local/lib
+  endif
+
 endif
 ifeq ($(FC),ifort)
 
@@ -26,18 +36,20 @@ ifeq ($(FC),ifort)
 
   FFLAGS += -module $(SRCDIR)
 
+  # add hdf5 support
+  LDLIBS = -lhdf5_fortran -lhdf5
+
+  # add include and library paths on HIPAS
+  UNAME_N := $(shell uname -n)
+  ifeq ($(UNAME_N),hipas.lpl.arizona.edu)
+    LDINC = -I/usr/local/include
+    LDFLAGS = -L/usr/local/lib
+    LDLIBS += -lrt -lz -ldl -lm -Wl,-rpath -Wl,/usr/local/lib
+  endif
+
 endif
 
 
-
-
-UNAME_S := $(shell uname -s)
-
-ifeq ($(UNAME_S),Darwin)
-  LDINC = -I/opt/local/include
-  LDLIB = -L/opt/local/lib
-endif
-LDFLAGS = -lhdf5 -lhdf5_fortran
 
 
 FFLAGS += -cpp
@@ -52,11 +64,11 @@ OBJ =  $(addprefix $(SRCDIR)/, alea.o constants.o ExtFiles.o fascis.o params.o p
 .PHONY: all clean docs
 all: $(addprefix $(EXEDIR)/, xpmc.x)
 
-$(EXEDIR)/xpmc.x: $(OBJ) $(SRCDIR)/main.f90
-	$(FC) $(FFLAGS) $(LDINC) $(LDLIB) $(OBJ) $(SRCDIR)/main.f90 $(LDFLAGS) -o $(EXEDIR)/xpmc.x
+$(EXEDIR)/xpmc.x: $(OBJ) $(SRCDIR)/main.o
+	$(FC) $(FFLAGS) $(LDINC) -o $@ $^ $(LDFLAGS) $(LDLIBS)
 
-$(EXEDIR)/xpmc_mpi.x: $(OBJ) $(SRCDIR)/mpi_main.f90
-	mpif90 $(FFLAGS) $(LDINC) $(LDLIB) $(OBJ) $(SRCDIR)/mpi_main.f90 $(LDFLAGS) -o $(EXEDIR)/xpmc_mpi.x
+$(EXEDIR)/xpmc_mpi.x: $(OBJ) $(SRCDIR)/mpi_main.o
+	mpif90 $(FFLAGS) $(LDINC) -o $@ $^ $(LDFLAGS) $(LDLIBS)
 
 
 
@@ -69,6 +81,9 @@ $(SRCDIR)/params.o: $(addprefix $(SRCDIR)/, constants.o)
 $(SRCDIR)/photo_ionization.o: $(addprefix $(SRCDIR)/, constants.o ExtFiles.o params.o regnum.o subs.o)
 $(SRCDIR)/regnum.o: $(addprefix $(SRCDIR)/, constants.o ExtFiles.o params.o subs.o hdf5_utils.o)
 $(SRCDIR)/subs.o: $(addprefix $(SRCDIR)/, constants.o)
+
+$(SRCDIR)/main.o: $(addprefix $(SRCDIR)/, constants.o params.o alea.o regnum.o photo_ionization.o hdf5_utils.o)
+$(SRCDIR)/mpi_main.o: $(addprefix $(SRCDIR)/, constants.o params.o alea.o regnum.o photo_ionization.o hdf5_utils.o)
 
 %.o : %.f90
 	$(FC) $(FFLAGS) $(LDINC) -c -o $@ $<

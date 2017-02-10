@@ -158,22 +158,12 @@ contains
   !>  \brief just prints out some values
   subroutine init_regnum()
 
-    use params, only: dt
 
     integer :: nt
     real(dp) :: inc = 0.06_dp
 
     call zero_sums()
     call zero_results()
-
-!!$    write(*,*) ""
-!!$    write(*,*) " vt*dt/dr = ", vt0*dt/(plrtp_delr)
-!!$    write(*,*) " vt*dt/(r*dtheta) = ", vt0*dt/(r0*plrtp_deltheta)
-!!$    write(*,*) " vt*dt/(r*sin(theta)*dphi) = ", vt0*dt/(r0*sin(plrtp_deltheta)*plrtp_delphi)
-!!$
-!!$    write(*,*) plxyz_xmin, plxyz_xmax
-!!$    write(*,*) plxyz_ymin, plxyz_ymax
-!!$    write(*,*) plxyz_zmin, plxyz_zmax
 
     ! initialize some arrars for startran
     do nt = 1, startran_ntrans
