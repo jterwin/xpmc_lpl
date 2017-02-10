@@ -10,11 +10,11 @@ EXEDIR = ./wrk
 ifeq ($(FC),gfortran)
 
   #FFLAGS = -O2
-  FFLAGS = -O3  -fimplicit-none  -Wall   -std=f2008
+  FFLAGS = -O3  -fimplicit-none  -Wall 
   #FFLAGS = -O0 -Wall -fcheck=all
   #FFLAGS = -O0 -Wall -fcheck=all -g -fbacktrace -ffpe-trap=denormal
   #FFLAGS = -O0 -Wall -Wextra -Wimplicit-interface -fPIC -fmax-errors=1 -g -fcheck=all -fbacktrace
-  #FFLAGS = -O3 -Wall -Wextra -Wimplicit-interface -fcheck=all -fbacktrace -ffpe-trap=zero,overflow,underflow,denormal
+  #FFLAGS = -O3 -Wall -Wextra -Wimplicit-interface -fcheck=all -fbacktrace -ffpe-trap=zero,overflow,underflow,denormal  -std=f2008
 
   FFLAGS += -J$(SRCDIR)
 

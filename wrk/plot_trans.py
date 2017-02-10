@@ -1,3 +1,7 @@
+"""
+some transit plots
+"""
+
 from __future__ import division, absolute_import, print_function, unicode_literals
 
 import numpy as np
@@ -5,95 +9,208 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LogNorm, Normalize
 import h5py
 
-
-save_figures = True
-
+from matplotlib.animation import FuncAnimation
 
 
-print("startran: column densities in yz plane")
+
+def plot_trans_coln(filename, groupname, sigma=2.0e-23, save_figures=False):
+    """ Plots the transit depths using ``startran/colnyz``
+
+    The intensity along different points in the star is computed as:
+        I(y,z,t) = I_star(y,z,t) * exp(-coln(y,z,t)*sigma)
+    The transit depth is then computed as
+        T(t) = \iint_{disc} I(y,z,t) \,dy \,dz / \iint_{disc} I_star(y,z) \,dy \,dz
+
+    Args:
+        filename: name of the hdf5 file
+        groupname: name of the group to plot from
+        sigma (float): cross section. Default is 2.0e-23.
+        save_figures (bool): If True save the figure. Defaults is False.
+
+    """
     
-with h5py.File('restart.h5', 'r') as f:
-    R_planet = f.attrs['R_planet']
-    R_star = f.attrs['R_star']
-    R_orbit = f.attrs['R_orbit']
-    
-    y = f['startran/y']/R_planet
-    z = f['startran/z']/R_planet
-    
-    ntrans = f['startran/ntrans'].value
-    theta   = f['startran/theta'][:]
-    ypos   = f['startran/ypos'][:]/R_planet
-    zpos   = f['startran/zpos'][:]/R_planet
-    colnyz = f['startran/colnyz'][:,:,:]
+    print("compute and plot transit depths")
 
+    with h5py.File(filename, 'r') as f:
+        R_planet = f.attrs['R_planet']
+        R_star = f.attrs['R_star']
+        R_orbit = f.attrs['R_orbit']
+        w_orbit = f.attrs['w_orbit']
 
+        g = f[groupname]
+        
+        y = g['startran/y']/R_planet
+        z = g['startran/z']/R_planet
 
-#
-#
-#
-Ny = len(y)
-Nz = len(z)
+        ntrans = g['startran/ntrans'].value
+        theta  = g['startran/theta'][:]
+        ypos   = g['startran/ypos'][:]/R_planet
+        zpos   = g['startran/zpos'][:]/R_planet
+        colnyz = g['startran/colnyz'][:,:,:]
 
+    # setup star intensity
+    Ny = len(y)
+    Nz = len(z)
+    Istar = np.zeros((Nz-1,Ny-1))
 
-# setup star intensity
-Istar = np.zeros((Nz-1,Ny-1))
-
-for iy in range(Ny-1):
-    for iz in range(Nz-1):
-        if (( (y[iy]+y[iy+1])**2+(z[iz]+z[iz+1])**2)**0.5 < 2.0*R_star/R_planet):
-            Istar[iz,iy] = 1.0
-
-fig, ax = plt.subplots(subplot_kw=dict(aspect='equal'))
-pc = ax.pcolormesh(y, z, Istar, cmap='gray')
-fig.colorbar(pc, ax=ax)
-
-
-Isp_sum = np.zeros(ntrans)
-Ispt_sum = np.zeros(ntrans)
-
-IM_Isp = []
-IM_Ispt = []
-
-for it in range(ntrans):
-    print(it)
-
-    # block out planet
-    Isp = np.array(Istar, copy=True)
     for iy in range(Ny-1):
         for iz in range(Nz-1):
-            if (( (y[iy]+y[iy+1]-2*ypos[it])**2+(z[iz]+z[iz+1]-2*zpos[it])**2)**0.5 < 2.0):
-                Isp[iz,iy] = 0.0
+            if (( (y[iy]+y[iy+1])**2+(z[iz]+z[iz+1])**2)**0.5 < 2.0*R_star/R_planet):
+                Istar[iz,iy] = 1.0
 
-    Isp_sum[it] = np.sum(Isp)
-
-    # attenuation due to atmosphere
-    Ispt = Isp*np.exp(-colnyz[it,:,:]*1e-23)
-    Ispt_sum[it] = np.sum(Ispt)
-
+    # possibly plot star intensity
     if False:
         fig, ax = plt.subplots(subplot_kw=dict(aspect='equal'))
-        pc = ax.pcolormesh(y, z, Isp, cmap='gray')
+        pc = ax.pcolormesh(y, z, Istar, cmap='gray')
         fig.colorbar(pc, ax=ax)
+
+    # loop though transit and compute transit depths
+    Isp_sum = np.zeros(ntrans)
+    Ispt_sum = np.zeros(ntrans)
+    for it in range(ntrans):
+        print(it)
+
+        # block out planet
+        Isp = np.array(Istar, copy=True)
+        for iy in range(Ny-1):
+            for iz in range(Nz-1):
+                if (( (y[iy]+y[iy+1]-2*ypos[it])**2+(z[iz]+z[iz+1]-2*zpos[it])**2)**0.5 < 2.0):
+                    Isp[iz,iy] = 0.0
+
+        Isp_sum[it] = np.sum(Isp)
+
+        # attenuation due to atmosphere
+        Ispt = Isp*np.exp(-colnyz[it,:,:]*sigma)
+        Ispt_sum[it] = np.sum(Ispt)
+
+        # possibly plot individual views
+        if False:
+            fig, ax = plt.subplots(subplot_kw=dict(aspect='equal'))
+            pc = ax.pcolormesh(y, z, Isp, cmap='gray')
+            fig.colorbar(pc, ax=ax)
+        if False:
+            fig, ax = plt.subplots(subplot_kw=dict(aspect='equal'))
+            pc = ax.pcolormesh(y, z, Ispt, cmap='gray')
+            fig.colorbar(pc, ax=ax)
+
+    # plot the transit depth vs time
+    times = theta/w_orbit
+    
+    fig, ax = plt.subplots()
+    ax.plot(times, Isp_sum/np.sum(Istar), label='planet core')
+    ax.plot(times, Ispt_sum/np.sum(Istar), label='atmosphere')
+
+    ax.set_xlabel('time of transit (s)')
+    ax.set_title('Approx transmission during transit')
+
+    if save_figures:
+        plt.savefig('trans_vs_time.png')
+
+
+def plot_trans_anim_coln(filename, groupname, sigma=2.0e-23, save_figures=False):
+    """ Creates an animation of the transit
+
+    The intensity along different points in the star is computed as:
+        I(y,z,t) = I_star(y,z,t) * exp(-coln(y,z,t)*sigma)
+
+    Args:
+        filename: name of the hdf5 file
+        groupname: name of the group to plot from
+        sigma (float): cross section. Default is 2.0e23.
+        save_figures (bool): If True save the figure. Defaults is False.
+
+    """
+
+    print("startran: column densities in yz plane")
+
+    with h5py.File(filename, 'r') as f:
+        R_planet = f.attrs['R_planet']
+        R_star = f.attrs['R_star']
+        R_orbit = f.attrs['R_orbit']
+
+        g = f[groupname]
         
-    if False:
-        fig, ax = plt.subplots(subplot_kw=dict(aspect='equal'))
-        pc = ax.pcolormesh(y, z, Ispt, cmap='gray')
-        fig.colorbar(pc, ax=ax)
+        y = g['startran/y']/R_planet
+        z = g['startran/z']/R_planet
+
+        ntrans = g['startran/ntrans'].value
+        theta  = g['startran/theta'][:]
+        ypos   = g['startran/ypos'][:]/R_planet
+        zpos   = g['startran/zpos'][:]/R_planet
+        colnyz = g['startran/colnyz'][:,:,:]
 
 
-
-w = 2*np.pi/(3.52*24*3600)
-time = theta/w
-
-
-fig, ax = plt.subplots()
-ax.plot(time, Isp_sum/np.sum(Istar), label='planet core')
-ax.plot(time, Ispt_sum/np.sum(Istar), label='atmosphere')
-
-ax.set_xlabel('time of transit (s)')
-ax.set_title('Approx transmission during transit')
+    # setup star intensity
+    Ny = len(y)
+    Nz = len(z)
+    Istar = np.zeros((Nz-1,Ny-1))
+    for iy in range(Ny-1):
+        for iz in range(Nz-1):
+            if (( (y[iy]+y[iy+1])**2+(z[iz]+z[iz+1])**2)**0.5 < 2.0*R_star/R_planet):
+                Istar[iz,iy] = 1.0
 
 
-plt.savefig('trans_vs_time.png')
+    # set up figure
+    fig, ax = plt.subplots(subplot_kw=dict(aspect='equal'))
+    pcm = ax.pcolormesh(y, z, Istar, cmap='gray')
+    fig.colorbar(pcm, ax=ax)
 
-plt.show()
+    # init to unattenuated star
+    def init():
+        pcm.set_array(Istar.ravel())
+        pcm.changed()
+        return pcm,
+
+    # animate: update Ispt and pcm and return
+    def animate( it ):
+
+        #print(it)
+        #ax.set_title('frame: %i'%it)
+
+        # block out planet
+        Isp = np.array(Istar, copy=True)
+        for iy in range(Ny-1):
+            for iz in range(Nz-1):
+                if (( (y[iy]+y[iy+1]-2*ypos[it])**2+(z[iz]+z[iz+1]-2*zpos[it])**2)**0.5 < 2.0):
+                    Isp[iz,iy] = 0.0
+
+        # attenuation due to atmosphere
+        Ispt = Isp*np.exp(-colnyz[it,:,:]*sigma)
+
+        # update the frame
+        pcm.set_array(Ispt.ravel())
+        pcm.changed()
+        
+        print(it, np.sum(Ispt)/np.sum(Istar))
+        return pcm,
+
+    # create animation
+    print("start animation")
+    anim = FuncAnimation(fig, animate, frames=ntrans, init_func=init,
+                                       interval=200, blit=False, repeat=True)
+    
+    
+    if save_figures:
+        anim.save('images/trans_anim.mp4')
+        anim.save('images/trans_anim.gif', writer='imagemagick', fps=15)
+    else:
+        fig.show()
+
+    
+if __name__ == "__main__":
+
+    filename = 'restart.h5'
+    groupname = 'final'
+
+    print()
+    print(filename)
+    print(groupname)
+
+    
+    #plot_trans_coln(filename, groupname)
+    
+    plot_trans_anim_coln(filename, groupname, save_figures=False)
+
+
+    plt.show()
+    

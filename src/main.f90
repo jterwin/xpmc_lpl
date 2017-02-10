@@ -4,10 +4,10 @@
 program xpmc
 
   use constants, only: dp
-  use params
-  use alea, ONLY: init_alea
-  use regnum, ONLY: init_regnum, scale_results, write_results, read_results
-  use photo_ionization, ONLY: init_ionization, update_ionization, write_ionization
+  use params, only: N_particles, dt, F_ion
+  use alea, only: init_alea
+  use regnum, only: init_regnum, scale_results, write_results, read_results
+  use photo_ionization, only: init_ionization, update_ionization, write_ionization
 
   implicit none
 
@@ -15,7 +15,8 @@ program xpmc
   integer :: i
   integer :: nstep_vdf
   real(dp) :: x_vdf(20), r_vdf(20), w_vdf(20)
-  NAMELIST /run_inputs/ N_particles, dt, F_ion, x_vdf
+  character(len=128) :: infile, outfile
+  NAMELIST /run_inputs/ N_particles, dt, F_ion, x_vdf, infile, outfile
 
   
   write(*,*) ""
@@ -23,6 +24,8 @@ program xpmc
 
   ! load from 'inputs.txt'
   x_vdf(:) = -1.0_dp
+  infile = "tommi"
+  outfile = "restart.h5"
   open(unit=8, file="inputs.txt", status='OLD', recl=80, delim='APOSTROPHE')
   read(unit=8, nml=run_inputs)
   close(unit=8)
@@ -39,19 +42,21 @@ program xpmc
   endif
   forall (i=1:nstep_vdf) w_vdf(i) = r_vdf(i+1)-r_vdf(i)
 
+
   !
-  !call init_params()
+  call init_hdf_file(outfile)
   call init_alea(0)
   call init_regnum()
   !call init_ionization()
 
-  call read_results('tommi')
+  call read_results(infile)
 
-  write(*,*) "update ionization"
   call update_ionization()
 
+  !
   !call write_results('restart.txt')
-  call write_results('init.h5')
+  call init_hdf_file(outfile)
+  call write_results(outfile, 'init')
 
 
   write(*,*) ""
@@ -63,8 +68,8 @@ program xpmc
   call scale_results()
 
 
-  call write_results('restart.h5')
-  call write_ionization('restart.h5')
+  call write_results(outfile, 'final')
+  call write_ionization(outfile, 'final')
   
   !call write_results('restart.txt')
 
@@ -98,14 +103,14 @@ contains
     !write(*,*) n0*vt0/sqrt(2.0_dp*pi)*amu*(4.0_dp*pi*r0**2)
 
     ! write out some key values
-    write(*,"(A15,ES10.4)") "lambda_0 = ", lam0
-    write(*,"(A15,ES10.4,A,F10.5,A)") "H0 = ", H0, ", = ",H0/r0,"*r_0"
-    write(*,"(A15,ES10.4)") "kn0 ~ ", 1.0_dp/(n0*H0*3e-19)
+    write(*,"(A20,ES10.4)") "lambda_0 = ", lam0
+    write(*,"(A20,ES10.4,A,F10.5,A)") "H0 = ", H0, ", = ",H0/r0,"*r_0"
+    write(*,"(A20,ES10.4)") "kn0 ~ ", 1.0_dp/(n0*H0*3e-19)
     write(*,*) "jeans fraction = ", (1.0_dp+lam0)*exp(-lam0)
 
-    write(*,"(A15,ES10.4)") "Rstar/rp = ", R_star/R_planet
-    write(*,"(A15,ES10.4)") "Rsp/Rp = ", R_orbit/R_planet 
-    write(*,"(A15,ES10.4)") "2*pi*rsp/vt = ", 2.0_dp*pi*r_orbit/vt0
+    write(*,"(A20,ES10.4)") "Rstar/rp = ", R_star/R_planet
+    write(*,"(A20,ES10.4)") "Rsp/Rp = ", R_orbit/R_planet 
+    write(*,"(A20,ES10.4)") "2*pi*rsp/vt = ", 2.0_dp*pi*r_orbit/vt0
     !write(*,*) "T_orb = ", T_orb
 
     write(*,*) ""
@@ -115,15 +120,43 @@ contains
     enddo
     !write(*,*) 1.0_dp-sum(w_vdf(1:nstep_vdf))
 
-    write(*,"(A15,ES10.4)") "vt0 = ", vt0
-    write(*,*) "    r step", vt0*dt/plrtp_delr
-    write(*,*) "theta step", vt0*dt/(r0*plrtp_deltheta)
-    write(*,*) "  phi step", vt0*dt/(r0*plrtp_delphi)
-    write(*,*) "   plrtp_delr/H0", plrtp_delr/H0
+    write(*,"(A20,ES10.4)") "vt0 = ", vt0
+    write(*,"(A20,ES10.4)") "r step", vt0*dt/plrtp_delr
+    write(*,"(A20,ES10.4)") "theta step", vt0*dt/(r0*plrtp_deltheta)
+    write(*,"(A20,ES10.4)") "phi step", vt0*dt/(r0*plrtp_delphi)
+    write(*,"(A20,ES10.4)") "plrtp_delr/H0", plrtp_delr/H0
 
 
   end subroutine print_stuff_init
 
+  !>  \brief initialize 
+  subroutine init_hdf_file(filename)
+
+    use params, only: N_particles, dt, F_ion, R_planet, R_star, R_orbit, w_orbit, vt0
+    use hdf5_utils
+
+    character(len=*), intent(in) :: filename
+    integer(HID_T) :: file_id
+
+    !
+    call hdf_open_file(file_id, trim(filename), STATUS='REPLACE')
+
+    ! write parameters
+    call hdf_write_attribute(file_id, "", "N_particles", N_particles)
+    call hdf_write_attribute(file_id, "", "dt", dt)
+    call hdf_write_attribute(file_id, "", "F_ion", F_ion)
+    
+    call hdf_write_attribute(file_id, "", "R_planet", R_planet)
+    call hdf_write_attribute(file_id, "", "R_star", R_star)
+    call hdf_write_attribute(file_id, "", "R_orbit", R_orbit)
+    call hdf_write_attribute(file_id, "", "w_orbit", w_orbit)
+    call hdf_write_attribute(file_id, "", "vt0", vt0)
+
+    !
+    call hdf_close_file(file_id)
+    
+  end subroutine init_hdf_file
+  
 
   subroutine sim_particles()
 
@@ -177,8 +210,8 @@ contains
           xs(1) = xs(1) + r_orbit
           rs = sqrt(sum(xs(:)**2))
           E_0 = 0.5_dp*sum(v**2) &
-               - omega*( ((x(1)+beta*R_orbit)*v(2)-x(2)*v(1)) &
-               + omega*(0.5_dp*((x(1)+beta*R_orbit)**2+x(2)**2) &
+               - w_orbit*( ((x(1)+beta*R_orbit)*v(2)-x(2)*v(1)) &
+               + w_orbit*(0.5_dp*((x(1)+beta*R_orbit)**2+x(2)**2) &
                + R_orbit**3*(alpha/r + beta/rs) ) )
 
           if(E_0 .gt. 0.0_dp) then
@@ -238,8 +271,8 @@ contains
           !E_final = 0.5_dp*sum(v**2)/vt0**2 - lam0*r0/r
           
           E_final = 0.5_dp*sum(v**2) &
-               - omega*( ((x(1)+beta*R_orbit)*v(2)-x(2)*v(1)) &
-               + omega*(0.5_dp*((x(1)+beta*R_orbit)**2+x(2)**2) &
+               - w_orbit*( ((x(1)+beta*R_orbit)*v(2)-x(2)*v(1)) &
+               + w_orbit*(0.5_dp*((x(1)+beta*R_orbit)**2+x(2)**2) &
                + R_orbit**3*(alpha/r + beta/rs) ) )
 
           E_error = (E_final-E_0)/E_0

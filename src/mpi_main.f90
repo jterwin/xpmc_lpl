@@ -300,8 +300,8 @@ contains
           xs(1) = xs(1) + r_orbit
           rs = sqrt(sum(xs(:)**2))
           E_0 = 0.5_dp*sum(v**2) &
-               - omega*( ((x(1)+beta*R_orbit)*v(2)-x(2)*v(1)) &
-               + omega*(0.5_dp*((x(1)+beta*R_orbit)**2+x(2)**2) &
+               - w_orbit*( ((x(1)+beta*R_orbit)*v(2)-x(2)*v(1)) &
+               + w_orbit*(0.5_dp*((x(1)+beta*R_orbit)**2+x(2)**2) &
                + R_orbit**3*(alpha/r + beta/rs) ) )
 #endif
           
@@ -370,8 +370,8 @@ contains
           !E_final = 0.5_dp*sum(v**2)/vt0**2 - lam0*r0/r
 
           E_final = 0.5_dp*sum(v**2) &
-               - omega*( ((x(1)+beta*R_orbit)*v(2)-x(2)*v(1)) &
-               + omega*(0.5_dp*((x(1)+beta*R_orbit)**2+x(2)**2) &
+               - w_orbit*( ((x(1)+beta*R_orbit)*v(2)-x(2)*v(1)) &
+               + w_orbit*(0.5_dp*((x(1)+beta*R_orbit)**2+x(2)**2) &
                + R_orbit**3*(alpha/r + beta/rs) ) )
 
           E_error = (E_final-E_0)/E_0

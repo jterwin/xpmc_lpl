@@ -39,7 +39,7 @@ contains
   subroutine move_particle(x,v,r,xs,rs)
 
     use constants, only: Gcnst
-    use params, only: dt, R_orbit, M_planet, alpha, beta, omega
+    use params, only: dt, R_orbit, M_planet, alpha, beta, w_orbit
 
     real(dp), intent(inout) :: x(3)    !< position relative to the planet
     real(dp), intent(inout) :: v(3)    !< velocity
@@ -67,10 +67,10 @@ contains
     acc(:) = -R_orbit**3*(alpha*x(:)/r**3 + beta_eff*xs(:)/rs**3)   ! gravity
     acc(1) = acc(1) + x(1) + beta*R_orbit
     acc(2) = acc(2) + x(2)
-    acc(:) = acc(:)*omega                      ! centrifugal
+    acc(:) = acc(:)*w_orbit                      ! centrifugal
     acc(1) = acc(1) + 2.0_dp*v(2)
     acc(2) = acc(2) - 2.0_dp*v(1)
-    acc(:) = acc(:)*omega                      ! coriolis
+    acc(:) = acc(:)*w_orbit                      ! coriolis
 #endif
     
     v(:) = v(:) + 0.5_dp*acc(:)*dt
@@ -89,10 +89,10 @@ contains
     acc(:) = -R_orbit**3*(alpha*x(:)/r**3 + beta_eff*xs(:)/rs**3)   ! gravity
     acc(1) = acc(1) + x(1) + beta*R_orbit
     acc(2) = acc(2) + x(2)
-    acc(:) = acc(:)*omega                      ! centrifugal
+    acc(:) = acc(:)*w_orbit                      ! centrifugal
     acc(1) = acc(1) + 2.0_dp*v(2)
     acc(2) = acc(2) - 2.0_dp*v(1)
-    acc(:) = acc(:)*omega                      ! coriolis
+    acc(:) = acc(:)*w_orbit                      ! coriolis
 #endif
 
     v(:) = v(:) + 0.5_dp*acc(:)*dt

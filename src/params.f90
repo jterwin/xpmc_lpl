@@ -12,7 +12,7 @@ module params
   real(dp) :: F_ion = 1.0_dp 
 
 
-  integer :: MAX_STEPS = 10**6
+  integer :: MAX_STEPS = 10**8
 
 
 
@@ -31,7 +31,7 @@ module params
 
 
   ! ok, now some constant for the non-inertial frame
-  real(dp), parameter :: omega = sqrt(Gcnst*(M_planet+M_star)/R_orbit**3) !2.0_dp*pi/T_orb
+  real(dp), parameter :: w_orbit = sqrt(Gcnst*(M_planet+M_star)/R_orbit**3) !2.0_dp*pi/T_orb
   real(dp), parameter :: alpha = M_planet/(M_planet+M_star)
   real(dp), parameter :: beta = M_star/(M_planet+M_star)
 

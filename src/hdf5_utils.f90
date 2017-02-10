@@ -193,6 +193,7 @@ contains
     elseif (status2 == 'NEW') then
        call h5fcreate_f(filename, H5F_ACC_TRUNC_F, file_id, hdferror)
     elseif (status2 == 'REPLACE') then
+       call system("rm -f " // filename)
        call h5fcreate_f(filename, H5F_ACC_EXCL_F, file_id, hdferror)
     else
        write(*,*) "hdf_open: status = ", status2, " not supported." 

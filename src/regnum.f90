@@ -166,16 +166,16 @@ contains
     call zero_sums()
     call zero_results()
 
-    write(*,*) ""
-    write(*,*) " vt*dt/dr = ", vt0*dt/(plrtp_delr)
-    write(*,*) " vt*dt/(r*dtheta) = ", vt0*dt/(r0*plrtp_deltheta)
-    write(*,*) " vt*dt/(r*sin(theta)*dphi) = ", vt0*dt/(r0*sin(plrtp_deltheta)*plrtp_delphi)
+!!$    write(*,*) ""
+!!$    write(*,*) " vt*dt/dr = ", vt0*dt/(plrtp_delr)
+!!$    write(*,*) " vt*dt/(r*dtheta) = ", vt0*dt/(r0*plrtp_deltheta)
+!!$    write(*,*) " vt*dt/(r*sin(theta)*dphi) = ", vt0*dt/(r0*sin(plrtp_deltheta)*plrtp_delphi)
+!!$
+!!$    write(*,*) plxyz_xmin, plxyz_xmax
+!!$    write(*,*) plxyz_ymin, plxyz_ymax
+!!$    write(*,*) plxyz_zmin, plxyz_zmax
 
-    write(*,*) plxyz_xmin, plxyz_xmax
-    write(*,*) plxyz_ymin, plxyz_ymax
-    write(*,*) plxyz_zmin, plxyz_zmax
-
-
+    ! initialize some arrars for startran
     do nt = 1, startran_ntrans
        startran_theta(nt) = startran_thetamin + (startran_thetamax-startran_thetamin)*real(nt-1,dp)/real(startran_ntrans-1,dp)
 
@@ -193,8 +193,8 @@ contains
        startran_rmatrix(3, 2, nt) = sin(startran_theta(nt))*sin(inc)
        startran_rmatrix(3, 3, nt) = cos(inc)
        
-       write(*,'(I5,4F10.3)') nt, startran_theta(nt), (startran_xpos(nt)-R_orbit)/R_planet, &
-            startran_ypos(nt)/R_planet, startran_zpos(nt)/R_planet
+!!$       write(*,'(I5,4F10.3)') nt, startran_theta(nt), (startran_xpos(nt)-R_orbit)/R_planet, &
+!!$            startran_ypos(nt)/R_planet, startran_zpos(nt)/R_planet
     end do
 
   end subroutine init_regnum
@@ -784,7 +784,7 @@ contains
     write(*,*) "writing to hdf file " // filename
     
     ! open file
-    call hdf_open_file(file_id,  filename, STATUS='NEW')
+    call hdf_open_file(file_id,  filename, STATUS='OLD', ACTION='WRITE')
 
     ! open group
     if (present(groupname)) then
@@ -800,11 +800,6 @@ contains
        loc_id = file_id   ! otherwise write to file root
     end if
 
-
-    ! write parameters
-    call hdf_write_attribute(loc_id, "", "R_planet", R_planet)
-    call hdf_write_attribute(loc_id, "", "R_star", R_star)
-    call hdf_write_attribute(loc_id, "", "R_orbit", R_orbit)
 
 
     !

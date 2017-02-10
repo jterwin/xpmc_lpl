@@ -2,56 +2,37 @@ from __future__ import division, absolute_import, print_function, unicode_litera
 
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib import patches
+from matplotlib.colors import LogNorm, Normalize
 import h5py
 
-import matplotlib.patches as patches
-
-#from splotlib import plot_annulus
-from matplotlib.colors import LogNorm, Normalize
-
-
-save_figures = True
 
 
 
+def plot_nxy(filename, groupname, save_figures=False):
+    """ Plots the number density in the xy plane.
 
-if False:
+    Contour plot of ``plrtp/n`` vs ``plrtp/r`` and ``plrtp/phi``
+    for the middle ``plrtp/theta``.
 
-    with h5py.File('init.h5', 'r') as f:
+    Args:
+        filename: name of the hdf5 file
+        groupname: name of the group to plot from
+        save_figures (bool): If True save the figure. Defaults to False.
+
+    """
+
+    with h5py.File(filename, 'r') as f:
         R_planet = f.attrs['R_planet']
-        r = f['plrtp/r'][:]/R_planet
-        phi = f['plrtp/phi'][:]-np.pi
-        den = f['plrtp/n'][:,10,:]
 
-    rmesh, pmesh = np.meshgrid(r, phi)
-    x = rmesh*np.cos(pmesh)
-    y = rmesh*np.sin(pmesh)
-    
-    fig, ax = plt.subplots()
-    val_masked = np.ma.masked_where(den < 1.0e10, den)
-    pc = ax.pcolormesh(x, y, val_masked, ax=ax,
-                           norm=LogNorm(vmin=1.0e10, vmax=den.max(), clip=True),
-                           cmap='Blues')
-    fig.colorbar(pc, ax=ax, extend='min')
-    ax.set_title('n-density in x-y plane')
-
-
-
-
-
-
-if True:
-    print("density in xy plane")
-
-    with h5py.File('restart.h5', 'r') as f:
-        R_planet = f.attrs['R_planet']
+        g = f[groupname]
         
-        r = f['plrtp/r'][:]/R_planet
-        phi = f['plrtp/phi'][:]-np.pi
-        den = f['plrtp/n'][:,10,:]
+        r = g['plrtp/r'][:]/R_planet
+        phi = g['plrtp/phi'][:]-np.pi
+        den = g['plrtp/n'][:,10,:]
 
 
-    print(den.min(), den.max())
+    #print(den.min(), den.max())
 
     rmesh, pmesh = np.meshgrid(r, phi)
     x = rmesh*np.cos(pmesh)
@@ -66,25 +47,38 @@ if True:
     ax.set_title('density in x-y plane')
 
     if save_figures:
-        plt.savefig('images/planet_n.png')
-
+        fig.savefig('images/planet_n.png')
 
 
         
         
-if True:
+def plot_ionization(filename, groupname, save_figures=False):
+    """ Plots the ionization rates in the xy plane.
+
+    Contour plot of ``photo_ion/col_avg``, ``photo_ion/flux_avg``, 
+    ``photo_ion/t_ion``, and ``photo_ion/dp_ion`` vs ``plrtp/r`` and ``plrtp/phi``
+    for the middle ``plrtp/theta``.
+
+    Args:
+        filename: name of the hdf5 file
+        groupname: name of the group to plot from
+        save_figures (bool): If True save the figure. Defaults to False.
+
+    """
     print("ionization rates in xy planes")
 
-    with h5py.File('restart.h5', 'r') as f:
+    with h5py.File(filename, 'r') as f:
         R_planet = f.attrs['R_planet']
-        
-        r = f['plrtp/r'][:]/R_planet
-        phi = f['plrtp/phi'][:]-np.pi
 
-        col_avg  = f['photo_ion/col_avg'][:,10,:]
-        flux_avg = f['photo_ion/flux_avg'][:,10,:]
-        t_ion    = f['photo_ion/t_ion'][:,10,:]
-        dp_ion   = f['photo_ion/dp_ion'][:,10,:]
+        g = f[groupname]
+        
+        r = g['plrtp/r'][:]/R_planet
+        phi = g['plrtp/phi'][:]-np.pi
+
+        col_avg  = g['photo_ion/col_avg'][:,10,:]
+        flux_avg = g['photo_ion/flux_avg'][:,10,:]
+        t_ion    = g['photo_ion/t_ion'][:,10,:]
+        dp_ion   = g['photo_ion/dp_ion'][:,10,:]
 
 
     rmesh, pmesh = np.meshgrid(r, phi)
@@ -114,26 +108,40 @@ if True:
     axs[1,1].set_title('dp-ion in x-y plane')
 
     if save_figures:
-        plt.savefig('images/ionization.png')
-
+        fig.savefig('images/ionization.png')
 
 
         
-if True:
+def plot_plxyz_coln(filename, groupname, save_figures=False):
+    """ Plots the column densities in the different plxyz views
+
+    Contour plot of ``plxyz/colnxy``, ``plxyz/colnxz``, and 
+    ``plxyz/colnyz`` versus the relevant ``plxyz/x``, ``plxyz/y``
+    or ``plxyz/z``.
+
+    Args:
+        filename: name of the hdf5 file
+        groupname: name of the group to plot from
+        save_figures (bool): If True save the figure. Defaults to False.
+
+    """
+    
     print("column densities in xy, yz, and xz planes")
     
-    with h5py.File('restart.h5', 'r') as f:
+    with h5py.File(filename, 'r') as f:
         R_planet = f.attrs['R_planet']
         R_star = f.attrs['R_star']
         R_orbit = f.attrs['R_orbit']
+
+        g = f[groupname]
         
-        x = f['plxyz/x']/R_planet
-        y = f['plxyz/y']/R_planet
-        z = f['plxyz/z']/R_planet
+        x = g['plxyz/x']/R_planet
+        y = g['plxyz/y']/R_planet
+        z = g['plxyz/z']/R_planet
         
-        colnxy = f['plxyz/colnxy'][:,:]
-        colnyz = f['plxyz/colnyz'][:,:]
-        colnxz = f['plxyz/colnxz'][:,:]
+        colnxy = g['plxyz/colnxy'][:,:]
+        colnyz = g['plxyz/colnyz'][:,:]
+        colnxz = g['plxyz/colnxz'][:,:]
 
 
     #print(len(y))
@@ -185,22 +193,35 @@ if True:
     ax.set_title('Col Den in the xz plane')
 
     if save_figures:
-        plt.savefig('images/plxyz_colnxz.png')
+        fig.savefig('images/plxyz_colnxz.png')
 
 
+    
+def plot_staryz_coln(filename, groupname, save_figures=False):
+    """ Plots the column densities in the different plxyz views
 
-if False:
+    Contour plot of ``staryz/colnyz`` versus ``staryz/y`` ``staryz/z``.
+
+    Args:
+        filename: name of the hdf5 file
+        groupname: name of the group to plot from
+        save_figures (bool): If True save the figure. Defaults to False.
+
+    """
+    
     print("staryz: column densities in yz plane")
     
-    with h5py.File('restart.h5', 'r') as f:
+    with h5py.File(filename, 'r') as f:
         R_planet = f.attrs['R_planet']
         R_star = f.attrs['R_star']
         R_orbit = f.attrs['R_orbit']
+
+        g = f[groupname]
         
-        y = f['staryz/y']/R_planet
-        z = f['staryz/z']/R_planet
+        y = g['staryz/y']/R_planet
+        z = g['staryz/z']/R_planet
         
-        colnyz = f['staryz/colnyz'][:,:]
+        colnyz = g['staryz/colnyz'][:,:]
 
 
 
@@ -217,24 +238,40 @@ if False:
     ax.set_title('Col Den in the yz plane')
 
     if save_figures:
-        plt.savefig('images/staryz_colnyz.png')
+        fig.savefig('images/staryz_colnyz.png')
 
 
-if False:
+    
+def plot_startran_coln(filename, groupname, save_figures=False):
+    """ Plots the column densities in the different plxyz views
+
+    Contour plots of individual views of ``startran/colnyz`` versus 
+    ``startran/y`` ``startran/z``.  Each view corresponds to a different
+    time/position in during the transit.
+
+    Args:
+        filename: name of the hdf5 file
+        groupname: name of the group to plot from
+        save_figures (bool): If True save the figure. Defaults to False.
+
+    """
+    
     print("startran: column densities in yz plane")
     
-    with h5py.File('restart.h5', 'r') as f:
+    with h5py.File(filename, 'r') as f:
         R_planet = f.attrs['R_planet']
         R_star = f.attrs['R_star']
         R_orbit = f.attrs['R_orbit']
-        
-        y = f['startran/y']/R_planet
-        z = f['startran/z']/R_planet
 
-        ntrans = f['startran/ntrans'].value
-        ypos   = f['startran/ypos'][:]/R_planet
-        zpos   = f['startran/zpos'][:]/R_planet
-        colnyz = f['startran/colnyz'][:,:,:]
+        g = f[groupname]
+        
+        y = g['startran/y']/R_planet
+        z = g['startran/z']/R_planet
+
+        ntrans = g['startran/ntrans'].value
+        ypos   = g['startran/ypos'][:]/R_planet
+        zpos   = g['startran/zpos'][:]/R_planet
+        colnyz = g['startran/colnyz'][:,:,:]
 
 
 
@@ -274,7 +311,29 @@ if False:
     fig.suptitle('Col Den in transits')
 
     if save_figures:
-        plt.savefig('images/startran_colnyz.png')
+        fig.savefig('images/startran_colnyz.png')
 
 
-plt.show()
+
+
+if __name__ == "__main__":
+
+    filename = 'restart.h5'
+    groupname = 'final'
+
+    print()
+    print(filename)
+    print(groupname)
+
+    
+    plot_nxy(filename, groupname)
+    
+    plot_ionization(filename, groupname)
+
+    plot_plxyz_coln(filename, groupname)
+
+    plot_staryz_coln(filename, groupname)
+
+    plot_startran_coln(filename, groupname)
+
+    plt.show()
