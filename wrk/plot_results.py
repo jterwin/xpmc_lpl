@@ -6,9 +6,31 @@ from matplotlib import patches
 from matplotlib.colors import LogNorm, Normalize
 import h5py
 
+from scipy import constants
+from scipy.interpolate import interp1d
+    
+lam0 = 1215.67e-10
+c = constants.value('speed of light in vacuum')
+sigma_0 = 5.901e-18 #m^2
 
+    
+def read_flux(lam_new):
+    """
+    reads in uv flux, and interpolates it to the velocities
+    lam_new (units = m)
+    """
+    
+    # read in file, and scale from flux integrated bins to flux
+    lamin1, lamin2, fluxin_int = np.loadtxt('../data/solar_uv.dat', unpack=True)
+    laminc = 0.5*(lamin1+lamin2)
+    fluxin = fluxin_int/(lamin2-lamin1)
 
+    # develope the interpolant
+    f = interp1d(laminc, fluxin, kind='cubic')
 
+    flux_new = f(lam_new/1e-9)
+    return flux_new
+    
 def plot_nxy(filename, groupname, save_figures=False):
     """ Plots the number density in the xy plane.
 
@@ -198,7 +220,7 @@ def plot_plxyz_coln(filename, groupname, save_figures=False):
 
     
 def plot_staryz_coln(filename, groupname, save_figures=False):
-    """ Plots the column densities in the different plxyz views
+    """ Plots the column densities in the  plxyz view
 
     Contour plot of ``staryz/colnyz`` versus ``staryz/y`` ``staryz/z``.
 
@@ -221,13 +243,13 @@ def plot_staryz_coln(filename, groupname, save_figures=False):
         y = g['staryz/y']/R_planet
         z = g['staryz/z']/R_planet
         
-        colnyz = g['staryz/colnyz'][:,:]
+        coln = g['staryz/coln'][:,:]
 
 
 
     # column density in yz plane (plotted with sun)
     fig, ax = plt.subplots()
-    pc = ax.pcolormesh(y, z, colnyz, norm=LogNorm(vmin = 1e18) )
+    pc = ax.pcolormesh(y, z, coln, norm=LogNorm(vmin = 1e18) )
     ax.add_patch(patches.Circle((0,0), 1, facecolor='k'))
     fig.colorbar(pc, ax=ax, extend='min')
 
@@ -238,10 +260,111 @@ def plot_staryz_coln(filename, groupname, save_figures=False):
     ax.set_title('Col Den in the yz plane')
 
     if save_figures:
-        fig.savefig('images/staryz_colnyz.png')
+        fig.savefig('images/staryz_coln.png')
 
+
+
+def plot_staryz_colnv(filename, groupname, save_figures=False):
+    """ Plots the column densities in the  plxyz view using vdf
+
+    Contour plot of ``staryz/colnv`` versus ``staryz/y`` ``staryz/z``.
+
+    Args:
+        filename: name of the hdf5 file
+        groupname: name of the group to plot from
+        save_figures (bool): If True save the figure. Defaults to False.
+
+    """
+    
+    print("staryz: velocity column densities in yz plane")
+    
+    with h5py.File(filename, 'r') as f:
+        R_planet = f.attrs['R_planet']
+        R_star = f.attrs['R_star']
+        R_orbit = f.attrs['R_orbit']
+
+        g = f[groupname]
+        
+        y = g['staryz/y']/R_planet
+        z = g['staryz/z']/R_planet
+        v = g['staryz/v'][:]
+
+        coln = g['staryz/coln'][:,:]   #z,y
+        colnv = g['staryz/colnv'][:,:,:]  #z,y,v
+
+
+    nv = len(v) - 1 
+    lam = lam0/(1.0+v/c)
+    flux = read_flux(lam)
+    dlam = lam[:-1]-lam[1:]
+    lamc = 0.5*(lam[:-1]+lam[1:])
+    fluxc = 0.5*(flux[:-1]+flux[1:])*dlam
+
+    #print(lam/1e-10)
+    #print(dlam/1e-10)
+    #print(flux)
+    #print(lamc/1e-10)
+    #print(fluxc)
 
     
+    if False:
+    # column density in yz plane (plotted with sun)
+        fig, ax = plt.subplots()
+
+        #val = np.zeros(coln.shape)
+        #for iy in range(len(y)-1):
+        #    for iz in range(len(z)-1):
+        #        if (coln[iz,iy] > 0.0):
+        #            val[iz,iy] = np.sum(colnv[iz,iy,:])/coln[iz,iy]
+        #pc = ax.pcolormesh(y, z, val)
+
+        pc = ax.pcolormesh(y, z, np.sum(colnv,axis=2), norm=LogNorm() )
+        #pc = ax.pcolormesh(y, z, sigma_0*np.tensordot(colnv, fluxc, axes=1) )
+
+        fig.colorbar(pc, ax=ax)
+
+        t = np.linspace(0, 2*np.pi)
+        L = R_star/R_planet
+        ax.plot(L*np.cos(t), L*np.sin(t), 'k:')
+        ax.add_patch(patches.Circle((0,0), 1, facecolor='k'))
+
+        ax.set_title('Column in the yz plane')
+
+    # plot colnv(nz,:,:)
+    nzt = int( len(z)/2)
+    print("nzt = ", nzt)
+    
+    fig, ax = plt.subplots()
+    pc = ax.pcolormesh(y, v/1e3, colnv[nzt,:,:].T, norm=LogNorm())
+    fig.colorbar(pc, ax=ax)
+
+    ax.add_patch(patches.Rectangle((-1,v[0]/1e3), 2, (v[-1]-v[0])/1e3, color='gray'))
+
+    ax.set_ylabel('$v$ (km s$^{-1}$)')
+    ax.set_xlabel('$y$/$R_p$')
+    ax.set_title('colnv, $z=0$')
+
+        
+    # average tau in yz plane (plotted with sun)
+    fig, ax = plt.subplots()
+
+    #pc = ax.pcolormesh(y, z, -np.log(np.sum(np.exp(-sigma_0*colnv),axis=2)/nv), norm=Normalize(vmax=1) )
+    pc = ax.pcolormesh(y, z, -np.log(np.tensordot(np.exp(-sigma_0*colnv), fluxc, axes=1)/np.sum(fluxc)), norm=Normalize(vmax=1) )
+
+    fig.colorbar(pc, ax=ax, extend='max')
+
+    t = np.linspace(0, 2*np.pi)
+    L = R_star/R_planet
+    ax.plot(L*np.cos(t), L*np.sin(t), 'k:')
+    ax.add_patch(patches.Circle((0,0), 1, facecolor='k'))
+
+    ax.set_title('Tau in the yz plane')
+    
+
+    if save_figures:
+        fig.savefig('images/staryz_colnv.png')
+
+
 def plot_startran_coln(filename, groupname, save_figures=False):
     """ Plots the column densities in the different plxyz views
 
@@ -271,7 +394,7 @@ def plot_startran_coln(filename, groupname, save_figures=False):
         ntrans = g['startran/ntrans'].value
         ypos   = g['startran/ypos'][:]/R_planet
         zpos   = g['startran/zpos'][:]/R_planet
-        colnyz = g['startran/colnyz'][:,:,:]
+        coln = g['startran/coln'][:,:,:]
 
 
 
@@ -286,7 +409,7 @@ def plot_startran_coln(filename, groupname, save_figures=False):
     L = R_star/R_planet
     
     for it in range(ntrans):
-        pc = axs.flat[it].pcolormesh(y, z, colnyz[it,:,:], norm=LogNorm(vmin = 1e18) )
+        pc = axs.flat[it].pcolormesh(y, z, coln[it,:,:], norm=LogNorm(vmin = 1e18) )
         
         axs.flat[it].add_patch(patches.Circle((ypos[it],zpos[it]), 1, facecolor='k'))
         axs.flat[it].plot(L*np.cos(t), L*np.sin(t), 'k:')
@@ -311,7 +434,7 @@ def plot_startran_coln(filename, groupname, save_figures=False):
     fig.suptitle('Col Den in transits')
 
     if save_figures:
-        fig.savefig('images/startran_colnyz.png')
+        fig.savefig('images/startran_coln.png')
 
 
 
@@ -326,14 +449,18 @@ if __name__ == "__main__":
     print(groupname)
 
     
-    plot_nxy(filename, groupname)
+    #plot_nxy(filename, groupname)
     
-    plot_ionization(filename, groupname)
+    #plot_ionization(filename, groupname)
 
-    plot_plxyz_coln(filename, groupname)
+    #plot_plxyz_coln(filename, groupname)
 
-    plot_staryz_coln(filename, groupname)
+    #plot_staryz_coln(filename, groupname)
 
-    plot_startran_coln(filename, groupname)
+    #plot_startran_coln(filename, groupname)
 
+    
+    plot_staryz_colnv(filename, groupname)
+
+    
     plt.show()

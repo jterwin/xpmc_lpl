@@ -100,16 +100,16 @@ module regnum
   real(dp), parameter :: staryz_dely = (staryz_ymax-staryz_ymin)/staryz_ny
   real(dp), parameter :: staryz_delz = (staryz_zmax-staryz_zmin)/staryz_nz
 
-!!$  integer, parameter :: staryz_nv = 40
-!!$  real(dp), parameter :: staryz_vmax = 10.0_dp*vt0
-!!$  real(dp), parameter :: staryz_vmin = -10.0_dp*vt0
-!!$  real(dp), parameter :: staryz_delv = (staryz_vmax-staryz_vmin)/staryz_nv
+  integer, parameter :: staryz_nv = 40
+  real(dp), parameter :: staryz_vmax = 10.0_dp*vt0
+  real(dp), parameter :: staryz_vmin = -10.0_dp*vt0
+  real(dp), parameter :: staryz_delv = (staryz_vmax-staryz_vmin)/staryz_nv
 
-  integer :: staryz_sums_colnyz(staryz_ny, staryz_nz)
-  real(dp) :: staryz_colnyz(staryz_ny, staryz_nz)   !< MC result for coln over stellar disc
+  integer :: staryz_sums_coln(staryz_ny, staryz_nz)
+  real(dp) :: staryz_coln(staryz_ny, staryz_nz)   !< MC result for coln over stellar disc
 
-!!$  integer :: staryz_sums_colnvx(staryz_nv, staryz_ny, staryz_nz)
-!!$  real(dp) :: staryz_colnvx(staryz_nv, staryz_ny, staryz_nz)
+  integer :: staryz_sums_colnv(staryz_nv, staryz_ny, staryz_nz)
+  real(dp) :: staryz_colnv(staryz_nv, staryz_ny, staryz_nz)
   
   !> \}
 
@@ -139,11 +139,9 @@ module regnum
   real(dp) :: startran_theta(startran_ntrans)
   real(dp) :: startran_xpos(startran_ntrans), startran_ypos(startran_ntrans), startran_zpos(startran_ntrans)
   real(dp) :: startran_rmatrix(3, 3, startran_ntrans)
-  !real(dp), parameter :: startran_ypos(startran_ntrans) = (/ -R_star, -0.5_dp*R_star, 0.0_dp, 0.5_dp*R_star, R_star /)
-  !real(dp), parameter :: startran_zpos(startran_ntrans) = (/ 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp /)
 
-  integer :: startran_sums_colnyz(startran_ny, startran_nz, startran_ntrans)
-  real(dp) :: startran_colnyz(startran_ny, startran_nz, startran_ntrans)       !< MC result for coln over stellar disc
+  integer :: startran_sums_coln(startran_ny, startran_nz, startran_ntrans)
+  real(dp) :: startran_coln(startran_ny, startran_nz, startran_ntrans)       !< MC result for coln over stellar disc
   
 
 !!$  integer :: staryz_sums_colnvx(startran_nv, staryz_ny, staryz_nz)
@@ -226,7 +224,7 @@ contains
        plrtp_sums_v(indr,indt,indp,:)  = plrtp_sums_v(indr,indt,indp,:) + vtemp
        plrtp_sums_v2(indr,indt,indp,:) = plrtp_sums_v2(indr,indt,indp,:) + vtemp**2
 
-       ! velocity histograms
+       ! velocity histograms (todo: can this be fixed)
        indv = ceiling((dot_product(v,xs)/rs-plrtp_vsmin)/plrtp_delvs)
        if (indv >= 1 .and. indv <= plrtp_nvs) then
           plrtp_sums_vs(indr,indt,indp,indv) = plrtp_sums_vs(indr,indt,indp,indv) + 1
@@ -247,35 +245,45 @@ contains
     indx = ceiling((x(1)-plxyz_xmin)/plxyz_delx)
     indy = ceiling((x(2)-plxyz_ymin)/plxyz_dely)
     indz = ceiling((x(3)-plxyz_zmin)/plxyz_delz)
-    if ( (x(1) > plxyz_xmin) .and. (x(1) < plxyz_xmax) .and. (x(2) > plxyz_ymin) .and. (x(2) < plxyz_ymax) ) then
+    if ( (x(1) > plxyz_xmin) .and. (x(1) < plxyz_xmax) .and. &
+         (x(2) > plxyz_ymin) .and. (x(2) < plxyz_ymax) ) then
        plxyz_sums_colnxy(indx,indy) = plxyz_sums_colnxy(indx,indy) + 1
     endif
-    if ( (x(2) > plxyz_ymin) .and. (x(2) < plxyz_ymax) .and. (x(3) > plxyz_zmin) .and. (x(3) < plxyz_zmax) ) then
+    if ( (x(2) > plxyz_ymin) .and. (x(2) < plxyz_ymax) .and. &
+         (x(3) > plxyz_zmin) .and. (x(3) < plxyz_zmax) ) then
        plxyz_sums_colnyz(indy,indz) = plxyz_sums_colnyz(indy,indz) + 1
     endif
-    if ( (x(1) > plxyz_xmin) .and. (x(1) < plxyz_xmax) .and. (x(3) > plxyz_zmin) .and. (x(3) < plxyz_zmax) ) then
+    if ( (x(1) > plxyz_xmin) .and. (x(1) < plxyz_xmax) .and. &
+         (x(3) > plxyz_zmin) .and. (x(3) < plxyz_zmax) ) then
        plxyz_sums_colnxz(indx,indz) = plxyz_sums_colnxz(indx,indz) + 1
     endif
+
     
     ! column sums for staryz
     indy = ceiling((x(2)-staryz_ymin)/staryz_dely)
     indz = ceiling((x(3)-staryz_zmin)/staryz_delz)
-    if ( (x(2) > staryz_ymin) .and. (x(2) < staryz_ymax) .and. (x(3) > staryz_zmin) .and. (x(3) < staryz_zmax) ) then
-       staryz_sums_colnyz(indy,indz) = staryz_sums_colnyz(indy,indz) + 1
+    if ( (x(2) > staryz_ymin) .and. (x(2) < staryz_ymax) .and. &
+         (x(3) > staryz_zmin) .and. (x(3) < staryz_zmax) ) then
+       
+       staryz_sums_coln(indy,indz) = staryz_sums_coln(indy,indz) + 1
+
+       if ( (v(1) > staryz_vmin) .and. (v(1) < staryz_vmax) ) then
+          indv = ceiling((v(1) - staryz_vmin)/staryz_delv)
+          staryz_sums_colnv(indv,indy,indz) = staryz_sums_colnv(indv,indy,indz) + 1
+       end if
     endif
 
 
     ! column sums for startran
     do it = 1, startran_ntrans
-!!$       xtemp(1) = x(1)
-!!$       xtemp(2) = x(2) + startran_ypos(it)
-!!$       xtemp(3) = x(3) + startran_zpos(it)
-       xtemp(:) = (x(1)+R_orbit)*startran_rmatrix(:,1,it) + x(2)*startran_rmatrix(:,2,it) + x(3)*startran_rmatrix(:,3,it)
+
+       xtemp(:) = (x(1)+R_orbit)*startran_rmatrix(:,1,it) + &
+            x(2)*startran_rmatrix(:,2,it) + x(3)*startran_rmatrix(:,3,it)
        if ( (xtemp(2) > startran_ymin) .and. (xtemp(2) < startran_ymax) .and. &
             (xtemp(3) > startran_zmin) .and. (xtemp(3) < startran_zmax) ) then
           indy = ceiling((xtemp(2)-startran_ymin)/startran_dely)
           indz = ceiling((xtemp(3)-startran_zmin)/startran_delz)
-          startran_sums_colnyz(indy,indz,it) = startran_sums_colnyz(indy,indz,it) + 1
+          startran_sums_coln(indy,indz,it) = startran_sums_coln(indy,indz,it) + 1
        endif
     end do
 
@@ -299,8 +307,8 @@ contains
 
     real(dp), intent(in) :: weight
 
-    plrtp_n(:,:,:) = plrtp_n(:,:,:) + real(plrtp_sums_n(:,:,:),dp)*weight
-    plrtp_v(:,:,:,:) = plrtp_v(:,:,:,:) + plrtp_sums_v(:,:,:,:)*weight
+    plrtp_n(:,:,:)    = plrtp_n(:,:,:)    + real(plrtp_sums_n(:,:,:),dp)*weight
+    plrtp_v(:,:,:,:)  = plrtp_v(:,:,:,:)  + plrtp_sums_v(:,:,:,:)*weight
     plrtp_v2(:,:,:,:) = plrtp_v2(:,:,:,:) + plrtp_sums_v2(:,:,:,:)*weight
     plrtp_vs(:,:,:,:) = plrtp_vs(:,:,:,:) + real(plrtp_sums_vs(:,:,:,:), dp)*weight
     
@@ -308,9 +316,11 @@ contains
     plxyz_colnyz(:,:) = plxyz_colnyz(:,:) + plxyz_sums_colnyz(:,:)*weight
     plxyz_colnxz(:,:) = plxyz_colnxz(:,:) + plxyz_sums_colnxz(:,:)*weight
 
-    staryz_colnyz(:,:) = staryz_colnyz(:,:) + staryz_sums_colnyz(:,:)*weight
+    staryz_coln(:,:)    = staryz_coln(:,:)    + real(staryz_sums_coln(:,:),dp)*weight
+    staryz_colnv(:,:,:) = staryz_colnv(:,:,:) + real(staryz_sums_colnv(:,:,:),dp)*weight
 
-    startran_colnyz(:,:,:) = startran_colnyz(:,:,:) + startran_sums_colnyz(:,:,:)*weight
+    startran_coln(:,:,:) = startran_coln(:,:,:) + real(startran_sums_coln(:,:,:),dp)*weight
+!!$    startran_coln(:,:,:) = startran_coln(:,:,:) + real(startran_sums_coln(:,:,:),dp)*weight
 
   end subroutine add_sums_to_results
 
@@ -328,17 +338,18 @@ contains
 
     real(dp) :: F, W
     real(dp) :: cell_rb(0:plrtp_nr), cell_volume(plrtp_nr,plrtp_ntheta,plrtp_nphi)
-    integer :: ir, it, ip, ii, is
+    integer :: ir, it, ip, ii
 
     type(Sol1Dstruct) :: tommisol
     integer, parameter :: N_tab = 100
-    real(dp) :: r_tab(N_tab), coln_tab(N_tab)
+    real(dp) :: r_tab(N_tab), coln_tab(N_tab), colnv_tab(staryz_nv,N_tab), vc(staryz_nv)
     
-    integer :: nstep
-    real(dp) :: s, s_top, ds, rs, ns
+    integer :: is, nstep
+    real(dp) :: s, s_top, ds, rs, ns, ts, vts
+    
     integer :: MMX1, MMX2, MMY1, MMY2, MMZ1, MMZ2
-    real(dp) :: xmin, ymin, zmin, xc, yc, zc, r, coln, coln_sum
-    integer :: mx, my, mz, ix, iy, iz, count
+    real(dp) :: xmin, ymin, zmin, xc, yc, zc, r, coln, coln_sum, colnv(staryz_nv), colnv_sum(staryz_nv)
+    integer :: mx, my, mz, ix, iy, iz, iv, count
     real(dp) :: xtemp(3)
     !real(dp) :: xtemp(3), vtemp(3)
 
@@ -399,13 +410,18 @@ contains
     plxyz_colnxz(:,:) = plxyz_colnxz(:,:) * (W/plxyz_delx/plxyz_delz)
 
     
+    
     ! create r_tab, coln_tab of ncol between R_planet and R0
     call ReadTommiSol(tommisol)
     tommisol%r(1) = 1.0_dp
-    
+    forall(iv = 1:staryz_nv) vc(iv) = staryz_vmin + (real(iv,dp)-0.5_dp)*staryz_delv
+    write(*,'(A,100F6.2)') "vc = ", vc/vt0
+
+    write(*,'(A)') "create r_tab, coln_tab, colnv_tab"
     do ii = 1, N_tab
        r_tab(ii) = R_planet + (R0-R_planet)*real(ii-1,dp)/real(N_tab-1,dp)
        coln_tab(ii) = 0.0_dp
+       colnv_tab(:,ii) = 0.0_dp
     end do
     
     do ii = 1, N_tab-1
@@ -417,17 +433,35 @@ contains
        ! trapezoidal
        call interp(tommisol%r, tommisol%n_H, r_tab(ii)/R_planet, ns)
        coln_tab(ii) = coln_tab(ii) + 0.5_dp*ns*ds
+
+       call interp(tommisol%r, tommisol%T, r_tab(ii)/R_planet, ts)
+       vts = sqrt(rkb*Ts/amu)
+       colnv_tab(:,ii) = colnv_tab(:,ii) + (0.5*ns*ds/sqrt(2.0_dp*pi)/vts)*exp(-0.5_dp*(vc(:)/vts)**2)
+
        do is = 1, nstep-1
           s = real(is,dp)*ds
           rs = sqrt(r_tab(ii)**2 + s**2)
+          
           call interp(tommisol%r, tommisol%n_H, rs/R_planet, ns)
           coln_tab(ii) = coln_tab(ii) + ns*ds
+          
+          call interp(tommisol%r, tommisol%T, rs/R_planet, ts)
+          vts = sqrt(rkb*Ts/amu)
+          colnv_tab(:,ii) = colnv_tab(:,ii) + (ns*ds/sqrt(2.0_dp*pi)/vts)*exp(-0.5_dp*(vc(:)/vts)**2)
        end do
        call interp(tommisol%r, tommisol%n_H, R0/R_planet, ns)
        coln_tab(ii) = coln_tab(ii) + 0.5_dp*ns*ds
+       
+       call interp(tommisol%r, tommisol%T, R0/R_planet, ts)
+       vts = sqrt(rkb*Ts/amu)
+       colnv_tab(:,ii) = colnv_tab(:,ii) + (0.5*ns*ds/sqrt(2.0_dp*pi)/vts)*exp(-0.5_dp*(vc(:)/vts)**2)
+       colnv_tab(:,ii) = colnv_tab(:,ii)*staryz_delv
+       
+       write(*,'(2I5,4ES12.3)') ii, nstep, r_tab(ii), s_top, coln_tab(ii), sum(colnv_tab(:,ii))
     end do
     
-    coln_tab = coln_tab*2.0_dp
+    coln_tab(:)    = coln_tab(:)*2.0_dp
+    colnv_tab(:,:) = colnv_tab(:,:)*2.0_dp
 
 
     ! 
@@ -439,6 +473,7 @@ contains
     MMZ2 = floor( (r0-plxyz_zmin)/plxyz_delz)
 
     ! fix plxyz_colnxy
+    write(*,'(A)') "fix plxyz_colnxy"
     do mx = MMX1, MMX2
        do my = MMY1, MMY2
           xmin = plxyz_xmin + mx*plxyz_delx
@@ -468,6 +503,7 @@ contains
     end do
 
     ! fix plxyz_colnyz
+    write(*,'(A)') "fix plxyz_colnyz"
     do my = MMY1, MMY2
        do mz = MMZ1, MMZ2
           ymin = plxyz_ymin + my*plxyz_dely
@@ -497,6 +533,7 @@ contains
     end do
 
     ! fix plxyz_colnxz
+    write(*,'(A)') "fix plxyz_colnxz"
     do mx = MMX1, MMX2
        do mz = MMZ1, MMZ2
           xmin = plxyz_xmin + mx*plxyz_delx
@@ -530,21 +567,23 @@ contains
     ! staryz 
     !
     
-    
-    staryz_colnyz(:,:) = staryz_colnyz(:,:) * (W/staryz_dely/staryz_delz)
+    staryz_coln(:,:)    = staryz_coln(:,:) * (W/staryz_dely/staryz_delz)
+    staryz_colnv(:,:,:) = staryz_colnv(:,:,:) * (W/staryz_dely/staryz_delz)
 
     MMY1 = floor(-(r0+staryz_ymin)/staryz_dely)
     MMY2 = floor( (r0-staryz_ymin)/staryz_dely)
     MMZ1 = floor(-(r0+staryz_zmin)/staryz_delz)
     MMZ2 = floor( (r0-staryz_zmin)/staryz_delz)
 
-    ! fix plxyz_colnyz
+    ! fix staryz_coln
+    write(*,'(A)') "fix staryz_coln, staryz_colnv"
     do my = MMY1, MMY2
        do mz = MMZ1, MMZ2
           ymin = staryz_ymin + my*staryz_dely
           zmin = staryz_zmin + mz*staryz_delz
           count = 0
           coln_sum = 0.0_dp
+          colnv_sum(:) = 0.0_dp
           do iy = 1,20
              do iz = 1,20
                 yc = ymin + (real(iy,dp)-0.5_dp)*staryz_dely/20.0_dp
@@ -554,28 +593,41 @@ contains
                    call interp(r_tab, coln_tab, r, coln)
                    coln_sum = coln_sum + coln
                    count = count+1
+
+                   do iv = 1, staryz_nv
+                      call interp(r_tab, colnv_tab(iv,:), r, colnv(iv))
+                   end do
+                   !write(*,'(2I5,3F10.3,100ES12.3)') iy, iz, yc/R_planet, zc/R_planet, r/R_planet, colnv(:)
+                   colnv_sum(:) = colnv_sum(:) + colnv(:)
                 end if
              end do
           end do
           if (count == 0) then
              coln = 0.0_dp
+             colnv(:) = 0.0_dp
           else
              coln = coln_sum/count
+             colnv(:) = colnv_sum(:)/count
+             !write(*,'(100ES12.3)') colnv_sum(:)
+             !write(*,'(100ES12.3)') colnv(:)
+             !stop
           end if
-          !write(*,'(I5,I5,3ES12.4)') my, mz, ymin/R_planet, zmin/R_planet, coln
-          staryz_colnyz(my+1,mz+1) = staryz_colnyz(my+1,mz+1) + coln
+          !write(*,'(I5,I5,4ES12.4)') my, mz, ymin/R_planet, zmin/R_planet, coln, sum(colnv)
+          staryz_coln(my+1,mz+1) = staryz_coln(my+1,mz+1) + coln
+          staryz_colnv(:,my+1,mz+1) = staryz_colnv(:,my+1,mz+1) + colnv(:)
        end do
     end do
 
 
     !
-    ! staryz 
+    ! startran
     !
     
-    
-    startran_colnyz(:,:,:) = startran_colnyz(:,:,:) * (W/startran_dely/startran_delz)
+    startran_coln(:,:,:) = startran_coln(:,:,:) * (W/startran_dely/startran_delz)
+!!$    startran_colnv(:,:,:,:) = startran_colnv(:,:,:,:) * (W/startran_dely/startran_delz)
 
-
+    ! fix startran_coln, startran_colnv
+    write(*,'(A)') "fix staryz_coln, staryz_colnv"
     do it = 1, startran_ntrans
        MMY1 = max( floor((startran_ypos(it)-r0-Startran_ymin)/startran_dely), 0)
        MMY2 = min( floor((startran_ypos(it)+r0-startran_ymin)/startran_dely), startran_ny-1)
@@ -583,7 +635,6 @@ contains
        MMZ2 = min( floor((startran_zpos(it)+r0-startran_zmin)/startran_delz), startran_nz-1)
        write(*,*) MMY1, MMY2, MMZ1, MMZ2
 
-       ! fix plxyz_colnyz
        do my = MMY1, MMY2
           do mz = MMZ1, MMZ2
              ymin = startran_ymin + my*startran_dely
@@ -598,17 +649,25 @@ contains
                    if ( (r > r_planet) .and. (r < r0) ) then
                       call interp(r_tab, coln_tab, r, coln)
                       coln_sum = coln_sum + coln
-                      count = count+1
+                      count = count + 1
+
+!!$                      do iv = 1, staryz_nv
+!!$                         call interp(r_tab, colnv_tab(iv,:), r, colnv(iv))
+!!$                      end do
+!!$                      colnv_sum(:) = colnv_sum(:) + colnv(:)
                    end if
                 end do
              end do
              if (count == 0) then
                 coln = 0.0_dp
+!!$                colnv(:) = 0.0_dp
              else
                 coln = coln_sum/count
+!!$                colnv(:) = colnv_sum(:)/count
              end if
              !write(*,'(I5,I5,3ES12.4)') my, mz, ymin/R_planet, zmin/R_planet, coln
-             startran_colnyz(my+1,mz+1,it) = startran_colnyz(my+1,mz+1,it) + coln
+             startran_coln(my+1,mz+1,it) = startran_coln(my+1,mz+1,it) + coln
+!!$             startran_colnv(:,my+1,mz+1,it) = startran_colnv(:,my+1,mz+1,it) + colnv(:)
           end do
        end do
 
@@ -852,15 +911,18 @@ contains
     call hdf_create_group(loc_id, "staryz")
 
     ! write y, z
-    allocate( y(0:staryz_ny), z(0:staryz_nz) )
+    allocate( y(0:staryz_ny), z(0:staryz_nz), v(0:staryz_nv) )
     forall (ii = 0:staryz_ny) y(ii) = staryz_ymin + real(ii,dp)*staryz_dely
     forall (ii = 0:staryz_nz) z(ii) = staryz_zmin + real(ii,dp)*staryz_delz
+    forall (ii = 0:staryz_nv) v(ii) = staryz_vmin + real(ii,dp)*staryz_delv
     call hdf_write_dataset(loc_id, "staryz/y", y)
     call hdf_write_dataset(loc_id, "staryz/z", z)
-    deallocate( y, z )
+    call hdf_write_dataset(loc_id, "staryz/v", v)
+    deallocate( y, z, v )
 
     ! write datasets: staryz_colnyz
-    call hdf_write_dataset(loc_id, "staryz/colnyz", staryz_colnyz)
+    call hdf_write_dataset(loc_id, "staryz/coln", staryz_coln)
+    call hdf_write_dataset(loc_id, "staryz/colnv", staryz_colnv)
 
     
     !
@@ -883,7 +945,8 @@ contains
     call hdf_write_dataset(loc_id, "startran/theta", startran_theta)
     call hdf_write_dataset(loc_id, "startran/ypos", startran_ypos)
     call hdf_write_dataset(loc_id, "startran/zpos", startran_zpos)
-    call hdf_write_dataset(loc_id, "startran/colnyz", startran_colnyz)
+    call hdf_write_dataset(loc_id, "startran/coln", startran_coln)
+!!$    call hdf_write_dataset(loc_id, "startran/colnv", startran_colnv)
 
     
     !
@@ -1124,12 +1187,11 @@ contains
     plxyz_sums_colnyz(:,:) = 0
     plxyz_sums_colnxz(:,:) = 0
 
-    staryz_sums_colnyz(:,:) = 0
+    staryz_sums_coln(:,:) = 0
+    staryz_sums_colnv(:,:,:) = 0
 
-    startran_sums_colnyz(:,:,:) = 0
-
-
-!!$    staryz_sums_colnv(:) = 0
+    startran_sums_coln(:,:,:) = 0
+!!$    startran_sums_colnv(:,:,:,:) = 0
 
   end subroutine zero_sums
 
@@ -1148,11 +1210,11 @@ contains
     plxyz_colnyz(:,:) = 0.0_dp
     plxyz_colnxz(:,:) = 0.0_dp
 
-    staryz_colnyz(:,:) = 0.0_dp
+    staryz_coln(:,:) = 0.0_dp
+    staryz_colnv(:,:,:) = 0.0_dp
     
-    startran_colnyz(:,:,:) = 0.0_dp
-
-!!$    staryz_colnv(:) = 0.0_dp
+    startran_coln(:,:,:) = 0.0_dp
+!!$    startran_colnv(:,:,:,:) = 0.0_dp
 
   end subroutine zero_results
 
