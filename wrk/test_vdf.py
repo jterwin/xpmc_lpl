@@ -55,7 +55,7 @@ print("vmax/vt = {:.3e}".format(vmax/vt))
 # the data coming in from the sim
 v = np.linspace(vmin, vmax, 100)
 vc = 0.5*(v[:-1]+v[1:])
-coln = 1e23
+coln = 1e0
 colnv = coln*1/(np.sqrt(2.0*pi)*vt)*np.exp(-vc**2/(2.0*vt**2))
 
 
@@ -85,8 +85,9 @@ ax.plot(vc/1e3, coln*sigma_0*f_V, label='voigt')
 ax.plot(vc/1e3, f_num, '--', label='numerical')
 
 ax.set_yscale('log')
-ax.set_ylim(1e-6, 1e6) 
+ax.set_ylim(1e-30, 1e-18) 
 ax.set_xlabel('velocity (km s$^{-1}$)')
+ax.set_ylabel('$\sigma(v)$ (m$^{2}$)')
 ax.legend()
 
 # set up second x-scale using lambda (in Angstrom)

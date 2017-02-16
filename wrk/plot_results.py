@@ -13,23 +13,7 @@ lam0 = 1215.67e-10
 c = constants.value('speed of light in vacuum')
 sigma_0 = 5.901e-18 #m^2
 
-    
-def read_flux(lam_new):
-    """
-    reads in uv flux, and interpolates it to the velocities
-    lam_new (units = m)
-    """
-    
-    # read in file, and scale from flux integrated bins to flux
-    lamin1, lamin2, fluxin_int = np.loadtxt('../data/solar_uv.dat', unpack=True)
-    laminc = 0.5*(lamin1+lamin2)
-    fluxin = fluxin_int/(lamin2-lamin1)
 
-    # develope the interpolant
-    f = interp1d(laminc, fluxin, kind='cubic')
-
-    flux_new = f(lam_new/1e-9)
-    return flux_new
     
 def plot_nxy(filename, groupname, save_figures=False):
     """ Plots the number density in the xy plane.
@@ -43,6 +27,7 @@ def plot_nxy(filename, groupname, save_figures=False):
         save_figures (bool): If True save the figure. Defaults to False.
 
     """
+    print("plrtp: number density in xy planes")
 
     with h5py.File(filename, 'r') as f:
         R_planet = f.attrs['R_planet']
@@ -69,7 +54,8 @@ def plot_nxy(filename, groupname, save_figures=False):
     ax.set_title('density in x-y plane')
 
     if save_figures:
-        fig.savefig('images/planet_n.png')
+        print('saving images/plrtg_nxy.png')
+        fig.savefig('images/plrtg_nxy.png')
 
 
         
@@ -87,7 +73,7 @@ def plot_ionization(filename, groupname, save_figures=False):
         save_figures (bool): If True save the figure. Defaults to False.
 
     """
-    print("ionization rates in xy planes")
+    print("photo_ion: ionization rates in xy planes")
 
     with h5py.File(filename, 'r') as f:
         R_planet = f.attrs['R_planet']
@@ -130,6 +116,7 @@ def plot_ionization(filename, groupname, save_figures=False):
     axs[1,1].set_title('dp-ion in x-y plane')
 
     if save_figures:
+        print('saving images/ionization.png')
         fig.savefig('images/ionization.png')
 
 
@@ -147,8 +134,7 @@ def plot_plxyz_coln(filename, groupname, save_figures=False):
         save_figures (bool): If True save the figure. Defaults to False.
 
     """
-    
-    print("column densities in xy, yz, and xz planes")
+    print("plxyz: column densities in xy, yz, and xz planes")
     
     with h5py.File(filename, 'r') as f:
         R_planet = f.attrs['R_planet']
@@ -185,6 +171,7 @@ def plot_plxyz_coln(filename, groupname, save_figures=False):
     ax.set_title('Col Den in the xy plane')
 
     if save_figures:
+        print('saving images/plxyz_colnxy.png')
         plt.savefig('images/plxyz_colnxy.png')
 
 
@@ -203,8 +190,10 @@ def plot_plxyz_coln(filename, groupname, save_figures=False):
     ax.set_title('Col Den in the yz plane')
 
     if save_figures:
+        print('saving images/plxyz_colnyz.png')
         plt.savefig('images/plxyz_colnyz.png')
 
+    
     # column density in xz plane (plotted with sun)
     fig, ax = plt.subplots()
     pc = ax.pcolormesh(x, z, colnxz, norm=LogNorm(vmin = 1e18) )
@@ -215,6 +204,7 @@ def plot_plxyz_coln(filename, groupname, save_figures=False):
     ax.set_title('Col Den in the xz plane')
 
     if save_figures:
+        print('saving images/plxyz_colnxz.png')
         fig.savefig('images/plxyz_colnxz.png')
 
 
@@ -246,7 +236,6 @@ def plot_staryz_coln(filename, groupname, save_figures=False):
         coln = g['staryz/coln'][:,:]
 
 
-
     # column density in yz plane (plotted with sun)
     fig, ax = plt.subplots()
     pc = ax.pcolormesh(y, z, coln, norm=LogNorm(vmin = 1e18) )
@@ -260,7 +249,27 @@ def plot_staryz_coln(filename, groupname, save_figures=False):
     ax.set_title('Col Den in the yz plane')
 
     if save_figures:
+        print('saving images/staryz_coln.png')
         fig.savefig('images/staryz_coln.png')
+
+
+
+def read_flux(lam_new):
+    """
+    reads in uv flux, and interpolates it to the velocities
+    lam_new (units = m)
+    """
+    
+    # read in file, and scale from flux integrated bins to flux
+    lamin1, lamin2, fluxin_int = np.loadtxt('../data/solar_uv.dat', unpack=True)
+    laminc = 0.5*(lamin1+lamin2)
+    fluxin = fluxin_int/(lamin2-lamin1)
+
+    # develope the interpolant
+    f = interp1d(laminc, fluxin, kind='cubic')
+
+    flux_new = f(lam_new/1e-9)
+    return flux_new
 
 
 
@@ -330,9 +339,10 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
 
         ax.set_title('Column in the yz plane')
 
+    
     # plot colnv(nz,:,:)
     nzt = int( len(z)/2)
-    print("nzt = ", nzt)
+    #print("nzt = ", nzt)
     
     fig, ax = plt.subplots()
     pc = ax.pcolormesh(y, v/1e3, colnv[nzt,:,:].T, norm=LogNorm())
@@ -360,8 +370,8 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
 
     ax.set_title('Tau in the yz plane')
     
-
     if save_figures:
+        print('saving images/staryz_colnv.png')
         fig.savefig('images/staryz_colnv.png')
 
 
@@ -397,11 +407,10 @@ def plot_startran_coln(filename, groupname, save_figures=False):
         coln = g['startran/coln'][:,:,:]
 
 
-
     N = int(round(np.sqrt(ntrans)+0.49))
     M = int(ntrans/N)
     M = M + 1 if (M*N < ntrans) else M
-    print(M,N)
+    #print(M,N)
 
     # column density in yz plane (plotted with sun)
     fig, axs = plt.subplots(M,N) 
@@ -430,10 +439,11 @@ def plot_startran_coln(filename, groupname, save_figures=False):
     cbar_ax = fig.add_axes([0.85, 0.15, 0.05, 0.7])
     fig.colorbar(pc, cax=cbar_ax, extend='min')
 
-
     fig.suptitle('Col Den in transits')
 
     if save_figures:
+        
+        print('saving images/startran_coln.png')
         fig.savefig('images/startran_coln.png')
 
 
@@ -441,26 +451,63 @@ def plot_startran_coln(filename, groupname, save_figures=False):
 
 if __name__ == "__main__":
 
-    filename = 'restart.h5'
-    groupname = 'final'
+    import argparse
+    from matplotlib import rc
 
-    print()
-    print(filename)
-    print(groupname)
+    all_plots = ['all','plrtp_nxy', 'ionization', 'plxyz_coln', 'staryz_coln',
+                          'staryz_colnv', 'startran_coln', 'startran_colnv']
 
+    parser = argparse.ArgumentParser(description='Plot xpmc results from HDF5 file.')
+    parser.add_argument('-f', '--file', dest='filename', default='restart.h5')
+    parser.add_argument('-g', '--group', dest='groupname', default='final')
+    parser.add_argument('-cmap', help='colormap (http://matplotlib.org/users/colormaps.html)')
+    parser.add_argument('--savefigs', action='store_true', help='save the figures')
+    parser.add_argument('--style', help='style sheet (http://matplotlib.org/users/style_sheets.html)')
+    parser.add_argument('plot_list', choices=all_plots, default='all', nargs='*',
+                             metavar='plot_list', help='one or more of the following: '+', '.join(all_plots))
+    args = parser.parse_args()
+
+    # set filename and groupname
+    filename = args.filename
+    groupname = args.groupname
+
+    # set plot_list
+    if ('all' in args.plot_list):
+        plot_list = all_plots
+    else:
+        plot_list = args.plot_list
+
+    # set cmap
+    if (args.cmap):
+        rc('image', cmap=args.cmap)
+
+    # set style sheet
+    if (args.style):
+        plt.style.use(args.style)
     
-    #plot_nxy(filename, groupname)
+
+    # call plotting routines
+    if ('plrtp_nxy' in plot_list):
+        plot_nxy(filename, groupname, save_figures=args.savefigs)
     
-    #plot_ionization(filename, groupname)
+    if ('ionization' in plot_list):
+        plot_ionization(filename, groupname, save_figures=args.savefigs)
 
-    #plot_plxyz_coln(filename, groupname)
+    if ('plxyz_coln' in plot_list):
+        plot_plxyz_coln(filename, groupname, save_figures=args.savefigs)
 
-    #plot_staryz_coln(filename, groupname)
+    if ('staryz_coln' in plot_list):
+        plot_staryz_coln(filename, groupname, save_figures=args.savefigs)
 
-    #plot_startran_coln(filename, groupname)
+    if ('staryz_colnv' in plot_list):
+        plot_staryz_colnv(filename, groupname, save_figures=args.savefigs)
 
-    
-    plot_staryz_colnv(filename, groupname)
+    if ('startran_coln' in plot_list):
+        plot_startran_coln(filename, groupname, save_figures=args.savefigs)
+
+    if ('startran_colnv' in plot_list):
+        print("startran_colnv not yet finished")
+        #plot_startran_coln(filename, groupname, save_figures=args.savefigs)
 
     
     plt.show()

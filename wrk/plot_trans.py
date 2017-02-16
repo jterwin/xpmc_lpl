@@ -231,7 +231,7 @@ def plot_trans_anim_coln(filename, groupname, sigma=2.0e-23, save_figures=False)
         theta  = g['startran/theta'][:]
         ypos   = g['startran/ypos'][:]/R_planet
         zpos   = g['startran/zpos'][:]/R_planet
-        colnyz = g['startran/colnyz'][:,:,:]
+        colnyz = g['startran/coln'][:,:,:]
 
 
     # setup star intensity
@@ -293,17 +293,46 @@ def plot_trans_anim_coln(filename, groupname, sigma=2.0e-23, save_figures=False)
     
 if __name__ == "__main__":
 
-    filename = 'restart.h5'
-    groupname = 'final'
+    import argparse
+    from matplotlib import rc
 
-    print()
-    print(filename)
-    print(groupname)
+    all_plots = ['all', 'trans_coln', 'trans_anim_coln']
 
+    parser = argparse.ArgumentParser(description='Plot xpmc results from HDF5 file.')
+    parser.add_argument('-f', '--file', dest='filename', default='restart.h5')
+    parser.add_argument('-g', '--group', dest='groupname', default='final')
+    parser.add_argument('-cmap', help='colormap (http://matplotlib.org/users/colormaps.html)')
+    parser.add_argument('--savefigs', action='store_true', help='save the figures')
+    parser.add_argument('--style', help='style sheet (http://matplotlib.org/users/style_sheets.html)')
+    parser.add_argument('plot_list', choices=all_plots, default='all', nargs='*',
+                             metavar='plot_list', help='one or more of the following: '+', '.join(all_plots))
+    args = parser.parse_args()
+
+    # set filename and groupname
+    filename = args.filename
+    groupname = args.groupname
+
+    # set plot_list
+    if ('all' in args.plot_list):
+        plot_list = all_plots
+    else:
+        plot_list = args.plot_list
+
+    # set cmap
+    if (args.cmap):
+        rc('image', cmap=args.cmap)
+
+    # set style sheet
+    if (args.style):
+        plt.style.use(args.style)
     
-    plot_trans_coln(filename, groupname)
-    
-    #plot_trans_anim_coln(filename, groupname, save_figures=False)
+
+    # call plotting routines
+    if ('trans_coln' in plot_list):
+        plot_trans_coln(filename, groupname, save_figures=args.savefigs)
+
+    if ('trans_anim_coln' in plot_list):
+        plot_trans_anim_coln(filename, groupname, save_figures=args.savefigs)
 
 
     plt.show()
