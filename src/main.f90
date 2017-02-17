@@ -7,7 +7,7 @@ program xpmc
   use params, only: N_particles, dt, F_ion
   use alea, only: init_alea
   use regnum, only: init_regnum, scale_results, write_results, read_results
-  use photo_ionization, only: init_ionization, update_ionization, write_ionization
+  use photo_ionization, only: update_ionization, write_ionization
 
   implicit none
 
