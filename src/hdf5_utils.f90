@@ -31,10 +31,6 @@ module HDF5_utils
   use hdf5
   implicit none
 
-#ifdef HDF_MPI
-  include 'mpif.h'
-#endif
-  
   private
   public :: HID_T
   public :: hdf_open_file, hdf_close_file
@@ -168,15 +164,14 @@ contains
     character(len=*), optional, intent(in) :: STATUS  !< file status (OLD, NEW, REPLACE)
     character(len=*), optional, intent(in) :: ACTION  !< file action (READ, WRITE, READWRITE)
 
-    integer(HID_T) :: plist_id
-    integer :: hdferror, info
+    integer :: hdferror
     character(len=16) :: status2, action2
     
     write(*,'(A)') "->hdf_open_file"
     
     ! open hdf5 interface
     call h5open_f(hdferror)
-    write(*,'(A20,I0)') "h5open: ", hdferror
+    !write(*,'(A20,I0)') "h5open: ", hdferror
 
     ! set defaults
     status2 = 'NEW'
@@ -184,7 +179,6 @@ contains
     action2 = 'READWRITE'
     if (present(STATUS)) action2 = ACTION
 
-#ifndef HDF_MPI
     ! open/create hdf5 file
     if (status2 == 'OLD') then
        if (action2 == 'READ') then
@@ -204,44 +198,9 @@ contains
        write(*,*) "hdf_open: status = ", status2, " not supported." 
        stop
     end if
-
-#else
     
-    write(*,*) MPI_COMM_WORLD
-
-    CALL h5pcreate_f(H5P_FILE_ACCESS_F, plist_id, hdferror)
-    write(*,*) MPI_COMM_WORLD, hdferror
-    
-!!$    CALL h5pset_fapl_mpio_f(plist_id, 0, info, hdferror)
-    CALL h5pset_fapl_mpio_f(plist_id, MPI_COMM_WORLD, info, hdferror)
-    write(*,*) MPI_COMM_WORLD, info, hdferror
-
-        ! open/create hdf5 file
-    if (status2 == 'OLD') then
-       if (action2 == 'READ') then
-          call h5fopen_f(filename, H5F_ACC_RDONLY_F, file_id, hdferror, access_prp = plist_id)
-       elseif ( (action2 == 'WRITE') .or. (action2 == 'READWRITE') ) then
-          call h5fopen_f(filename, H5F_ACC_RDWR_F, file_id, hdferror, access_prp = plist_id)
-       else
-          write(*,*) "hdf_open: action = ", action2, " not supported." 
-          stop
-       end if
-    elseif (status2 == 'NEW') then
-       call h5fcreate_f(filename, H5F_ACC_TRUNC_F, file_id, hdferror, access_prp = plist_id)
-    elseif (status2 == 'REPLACE') then
-       call system("rm -f " // filename)
-       call h5fcreate_f(filename, H5F_ACC_EXCL_F, file_id, hdferror, access_prp = plist_id)
-    else
-       write(*,*) "hdf_open: status = ", status2, " not supported." 
-       stop
-    end if
-
-    CALL h5pclose_f(plist_id, hdferror)
-#endif
-    
-    write(*,*) trim(filename), file_id
     !write(*,'(A20,I0)') "h5fcreate: ", hdferror
-    
+
   end subroutine hdf_open_file
 
 
@@ -480,7 +439,7 @@ contains
 
     integer :: rank
     integer(SIZE_T) :: dims(1)
-    integer(HID_T) :: dset_id, dspace_id, plist_id
+    integer(HID_T) :: dset_id, dspace_id
     integer :: hdferror
 
     write(*,'(A)') "->hdf_write_dataset_double_1"
@@ -497,21 +456,9 @@ contains
     call h5dcreate_f(loc_id, dset_name, H5T_NATIVE_DOUBLE, dspace_id, dset_id, hdferror)
     !write(*,'(A20,I0)') "h5dcreate: ", hdferror
 
-#ifndef HDF_MPI
-
     ! write dataset
     call h5dwrite_f(dset_id, H5T_NATIVE_DOUBLE, data, dims, hdferror)
     !write(*,'(A20,I0)') "h5dwrite: ", hdferror
-
-#else
-    ! write dataset
-    CALL h5pcreate_f(H5P_DATASET_XFER_F, plist_id, hdferror) 
-    CALL h5pset_dxpl_mpio_f(plist_id, H5FD_MPIO_COLLECTIVE_F, hdferror)
-    call h5dwrite_f(dset_id, H5T_NATIVE_DOUBLE, data, dims, hdferror, xfer_prp = plist_id)
-    !write(*,'(A20,I0)') "h5dwrite: ", hdferror
-    CALL h5pclose_f(plist_id, hdferror)
-
-#endif
     
     ! close all id's
     call h5dclose_f(dset_id, hdferror)
@@ -530,7 +477,7 @@ contains
 
     integer :: rank
     integer(SIZE_T) :: dims(2)
-    integer(HID_T) :: dset_id, dspace_id, plist_id
+    integer(HID_T) :: dset_id, dspace_id
     integer :: hdferror
 
     write(*,'(A)') "->hdf_write_dataset_double_2"
@@ -546,22 +493,10 @@ contains
     ! create dataset
     call h5dcreate_f(loc_id, dset_name, H5T_NATIVE_DOUBLE, dspace_id, dset_id, hdferror)
     !write(*,'(A20,I0)') "h5dcreate: ", hdferror
-    
-#ifndef HDF_MPI
 
     ! write dataset
     call h5dwrite_f(dset_id, H5T_NATIVE_DOUBLE, data, dims, hdferror)
     !write(*,'(A20,I0)') "h5dwrite: ", hdferror
-
-#else
-    ! write dataset
-    CALL h5pcreate_f(H5P_DATASET_XFER_F, plist_id, hdferror) 
-    CALL h5pset_dxpl_mpio_f(plist_id, H5FD_MPIO_COLLECTIVE_F, hdferror)
-    call h5dwrite_f(dset_id, H5T_NATIVE_DOUBLE, data, dims, hdferror, xfer_prp = plist_id)
-    !write(*,'(A20,I0)') "h5dwrite: ", hdferror
-    CALL h5pclose_f(plist_id, hdferror)
-
-#endif
     
     ! close all id's
     call h5dclose_f(dset_id, hdferror)
@@ -580,7 +515,7 @@ contains
 
     integer :: rank
     integer(SIZE_T) :: dims(3)
-    integer(HID_T) :: dset_id, dspace_id, plist_id
+    integer(HID_T) :: dset_id, dspace_id
     integer :: hdferror
 
     write(*,'(A)') "->hdf_write_dataset_double_3"
@@ -597,22 +532,9 @@ contains
     call h5dcreate_f(loc_id, dset_name, H5T_NATIVE_DOUBLE, dspace_id, dset_id, hdferror)
     !write(*,'(A20,I0)') "h5dcreate: ", hdferror
 
-#ifndef HDF_MPI
-
     ! write dataset
     call h5dwrite_f(dset_id, H5T_NATIVE_DOUBLE, data, dims, hdferror)
     !write(*,'(A20,I0)') "h5dwrite: ", hdferror
-
-#else
-    
-    ! write dataset
-    CALL h5pcreate_f(H5P_DATASET_XFER_F, plist_id, hdferror) 
-    CALL h5pset_dxpl_mpio_f(plist_id, H5FD_MPIO_COLLECTIVE_F, hdferror)
-    call h5dwrite_f(dset_id, H5T_NATIVE_DOUBLE, data, dims, hdferror, xfer_prp = plist_id)
-    !write(*,'(A20,I0)') "h5dwrite: ", hdferror
-    CALL h5pclose_f(plist_id, hdferror)
-    
-#endif
     
     ! close all id's
     call h5dclose_f(dset_id, hdferror)
@@ -631,7 +553,7 @@ contains
 
     integer :: rank
     integer(SIZE_T) :: dims(4)
-    integer(HID_T) :: dset_id, dspace_id, plist_id
+    integer(HID_T) :: dset_id, dspace_id
     integer :: hdferror
 
     write(*,'(A)') "->hdf_write_dataset_double_4"
@@ -648,22 +570,9 @@ contains
     call h5dcreate_f(loc_id, dset_name, H5T_NATIVE_DOUBLE, dspace_id, dset_id, hdferror)
     !write(*,'(A20,I0)') "h5dcreate: ", hdferror
 
-#ifndef HDF_MPI
-
     ! write dataset
     call h5dwrite_f(dset_id, H5T_NATIVE_DOUBLE, data, dims, hdferror)
     !write(*,'(A20,I0)') "h5dwrite: ", hdferror
-
-#else
-    
-    ! write dataset
-    CALL h5pcreate_f(H5P_DATASET_XFER_F, plist_id, hdferror) 
-    CALL h5pset_dxpl_mpio_f(plist_id, H5FD_MPIO_COLLECTIVE_F, hdferror)
-    call h5dwrite_f(dset_id, H5T_NATIVE_DOUBLE, data, dims, hdferror, xfer_prp = plist_id)
-    !write(*,'(A20,I0)') "h5dwrite: ", hdferror
-    CALL h5pclose_f(plist_id, hdferror)
-    
-#endif
     
     ! close all id's
     call h5dclose_f(dset_id, hdferror)
@@ -751,7 +660,7 @@ contains
 
 
   !!----------------------------------------------------------------------------------------
-  !!--------------------------------hdf_write_dataset_integer--------------------------------
+  !!--------------------------------hdf_write_dataset_double--------------------------------
   !!----------------------------------------------------------------------------------------
 
   
@@ -763,7 +672,7 @@ contains
     integer, intent(in) :: data                 ! data to be written
 
     integer(SIZE_T) :: dims(1)
-    integer(HID_T) :: dset_id, dspace_id, plist_id
+    integer(HID_T) :: dset_id, dspace_id
     integer :: hdferror
 
     write(*,'(A)') "->hdf_write_dataset_integer_0"
@@ -779,29 +688,15 @@ contains
     call h5dcreate_f(loc_id, dset_name, H5T_NATIVE_INTEGER, dspace_id, dset_id, hdferror)
     !write(*,'(A20,I0)') "h5dcreate: ", hdferror
 
-#ifndef HDF_MPI
-
     ! write dataset
     call h5dwrite_f(dset_id, H5T_NATIVE_INTEGER, data, dims, hdferror)
     !write(*,'(A20,I0)') "h5dwrite: ", hdferror
-
-#else
-    
-    ! write dataset
-    CALL h5pcreate_f(H5P_DATASET_XFER_F, plist_id, hdferror) 
-    CALL h5pset_dxpl_mpio_f(plist_id, H5FD_MPIO_COLLECTIVE_F, hdferror)
-    call h5dwrite_f(dset_id, H5T_NATIVE_INTEGER, data, dims, hdferror, xfer_prp = plist_id)
-    !write(*,'(A20,I0)') "h5dwrite: ", hdferror
-    CALL h5pclose_f(plist_id, hdferror)
-
-#endif
     
     ! close all id's
     call h5dclose_f(dset_id, hdferror)
     !write(*,'(A20,I0)') "h5dclose: ", hdferror
     call h5sclose_f(dspace_id, hdferror)
     !write(*,'(A20,I0)') "h5sclose: ", hdferror
-
 
   end subroutine hdf_write_dataset_integer_0
 
