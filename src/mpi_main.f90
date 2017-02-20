@@ -84,7 +84,7 @@ program xpmc_mpi
   ! write out inititial state
   if (taskid == 0) then
      call write_results(outfile, 'init')
-     call write_ionization(outfile, 'init')
+     !call write_ionization(outfile, 'init')
   endif
 
   ! do work on each node
@@ -107,6 +107,7 @@ program xpmc_mpi
   
   if (taskid == 0) then
      call write_results(outfile, 'final')
+     call write_ionization(outfile, 'final')
   endif
   ! write out results
 !!$  if (taskid == 0) then

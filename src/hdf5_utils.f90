@@ -782,7 +782,7 @@ contains
 #ifndef HDF_MPI
 
     ! write dataset
-    call h5dwrite_f(dset_id, H5T_NATIVE_DOUBLE, data, dims, hdferror)
+    call h5dwrite_f(dset_id, H5T_NATIVE_INTEGER, data, dims, hdferror)
     !write(*,'(A20,I0)') "h5dwrite: ", hdferror
 
 #else
