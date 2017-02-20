@@ -32,6 +32,8 @@ program xpmc_mpi
 
   ! load from 'inputs.txt'
   x_vdf(:) = -1.0_dp
+  infile = "tommi"
+  outfile = "restart.h5"
   open(unit=8,file="inputs.txt", status='OLD', recl=80, delim='APOSTROPHE')
   read(unit=8,nml=run_inputs)
   close(unit=8)
@@ -48,6 +50,8 @@ program xpmc_mpi
   endif
   FORALL(i=1:nstep_vdf) w_vdf(i) = r_vdf(i+1)-r_vdf(i)
 
+  write(*,*) outfile, nstep_vdf
+  
   call init_alea(taskid)
   call init_regnum()
 
@@ -55,16 +59,16 @@ program xpmc_mpi
      call print_stuff_init()
   endif
 
+  call init_hdf_file(outfile)
 
   ! these inits are only done on NODE 0
   if (taskid == 0) then
      call read_results(infile)
-     call init_hdf_file(outfile)
-     call write_results(outfile, 'init')
+     !call init_hdf_file(outfile)
+     !call write_results(outfile, 'init')
 
      !call init_ionization()
   endif
-
 
   ! compute forces
   if (taskid == 0) then
@@ -75,22 +79,16 @@ program xpmc_mpi
   call MPI_BARRIER( MPI_COMM_WORLD, ierr )
   call my_bcast()
 
+  ! write out inititial state
+  call write_results(outfile, 'init')
+  call write_ionization(outfile, 'init')
 
-!!$  ! write out results
-!!$  if (taskid == 0) then
-!!$     !call write_results('restart.txt')
-!!$     !call write_ionization('restart.txt')
-!!$     
-!!$     call write_results('restart.h5')
-!!$     call write_ionization('restart.h5')
-!!$       stop
-!!$
-!!$  endif
 
   ! do work on each node
   write(*,*) "sim-ing"
   call sim_particles()
 
+  call MPI_BARRIER( MPI_COMM_WORLD, ierr )
 
   ! reduce results
   write(*,*) "reducing"
@@ -100,19 +98,23 @@ program xpmc_mpi
   if (taskid == 0) then
      call scale_results()
   end if
+  call MPI_BARRIER( MPI_COMM_WORLD, ierr )
+  
+  write(*,*) "returned before"
 
+  call write_results(outfile, 'final')
 
   ! write out results
-  if (taskid == 0) then
+!!$  if (taskid == 0) then
      !call write_results('restart.txt')
      !call write_ionization('restart.txt')
     
-     call write_results(outfile, 'final')
-     call write_ionization(outfile, 'final')
-     write(*,*) "returned"
-  endif
+!!$     call write_ionization(outfile, 'final')
+  write(*,*) "returned after"
+!!$  endif
 
 
+  call MPI_BARRIER( MPI_COMM_WORLD, ierr )
 
   call MPI_FINALIZE(ierr)
   write(*,*) "all done"
@@ -170,18 +172,19 @@ contains
 
     !
     call hdf_open_file(file_id, trim(filename), STATUS='REPLACE')
+    write(*,*) 'init_hdf_file: ',file_id, filename
 
     ! write parameters
     call hdf_write_attribute(file_id, "", "N_particles", N_particles)
     call hdf_write_attribute(file_id, "", "dt", dt)
     call hdf_write_attribute(file_id, "", "F_ion", F_ion)
-    
+
     call hdf_write_attribute(file_id, "", "R_planet", R_planet)
     call hdf_write_attribute(file_id, "", "R_star", R_star)
     call hdf_write_attribute(file_id, "", "R_orbit", R_orbit)
     call hdf_write_attribute(file_id, "", "w_orbit", w_orbit)
     call hdf_write_attribute(file_id, "", "vt0", vt0)
-
+ 
     !
     call hdf_close_file(file_id)
     
@@ -192,7 +195,7 @@ contains
   subroutine my_bcast()
 
     use regnum, only: plrtp_n, plrtp_t
-    use photo_ionization, ONLY: t_ion_thin, t_ion_cell, dp_ion_cell
+    use photo_ionization, ONLY: t_ion_thin, t_ion_cell, dp_ion_cell, flux_avg, col_avg
     use regnum, ONLY: plrtp_nr, plrtp_ntheta, plrtp_nphi
 
     integer :: root
@@ -212,6 +215,8 @@ contains
     call MPI_Bcast(t_ion_thin,       1, MPI_DOUBLE_PRECISION, root, MPI_COMM_WORLD, ierr)
     call MPI_Bcast(t_ion_cell,  ncells, MPI_DOUBLE_PRECISION, root, MPI_COMM_WORLD, ierr)
     call MPI_Bcast(dp_ion_cell, ncells, MPI_DOUBLE_PRECISION, root, MPI_COMM_WORLD, ierr)
+    call MPI_Bcast(flux_avg, ncells, MPI_DOUBLE_PRECISION, root, MPI_COMM_WORLD, ierr)
+    call MPI_Bcast(col_avg, ncells, MPI_DOUBLE_PRECISION, root, MPI_COMM_WORLD, ierr)
     
     write(*,*) taskid, t_ion_thin
 
@@ -248,42 +253,80 @@ contains
     ncells = plrtp_nr*plrtp_ntheta*plrtp_nphi
 
     ! reduce results
-    call mpi_reduce(plrtp_n, plrtp2_n, ncells, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
-    call mpi_reduce(plrtp_v, plrtp2_v, ncells*3, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
-    call mpi_reduce(plrtp_v2, plrtp2_v2, ncells*3, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
-    call mpi_reduce(plrtp_vs, plrtp2_vs, ncells*plrtp_nvs, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+    call mpi_allreduce(plrtp_n, plrtp2_n, ncells, MPI_DOUBLE_PRECISION, MPI_sum, MPI_COMM_WORLD, ierr)
+    call mpi_allreduce(plrtp_v, plrtp2_v, ncells*3, MPI_DOUBLE_PRECISION, MPI_sum, MPI_COMM_WORLD, ierr)
+    call mpi_allreduce(plrtp_v2, plrtp2_v2, ncells*3, MPI_DOUBLE_PRECISION, MPI_sum, MPI_COMM_WORLD, ierr)
+    call mpi_allreduce(plrtp_vs, plrtp2_vs, ncells*plrtp_nvs, MPI_DOUBLE_PRECISION, MPI_sum, MPI_COMM_WORLD, ierr)
     
-    call mpi_reduce(plxyz_colnxy, plxyz2_colnxy, plxyz_nx*plxyz_ny, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
-    call mpi_reduce(plxyz_colnyz, plxyz2_colnyz, plxyz_ny*plxyz_nz, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
-    call mpi_reduce(plxyz_colnxz, plxyz2_colnxz, plxyz_nx*plxyz_nz, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+    call mpi_allreduce(plxyz_colnxy, plxyz2_colnxy, plxyz_nx*plxyz_ny, MPI_DOUBLE_PRECISION, MPI_sum, MPI_COMM_WORLD, ierr)
+    call mpi_allreduce(plxyz_colnyz, plxyz2_colnyz, plxyz_ny*plxyz_nz, MPI_DOUBLE_PRECISION, MPI_sum, MPI_COMM_WORLD, ierr)
+    call mpi_allreduce(plxyz_colnxz, plxyz2_colnxz, plxyz_nx*plxyz_nz, MPI_DOUBLE_PRECISION, MPI_sum, MPI_COMM_WORLD, ierr)
     
-    call mpi_reduce(staryz_coln, staryz2_coln, staryz_ny*staryz_nz, &
-         MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
-    call mpi_reduce(staryz_colnv, staryz2_colnv, staryz_ny*staryz_nz*staryz_nv, &
-         MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+    call mpi_allreduce(staryz_coln, staryz2_coln, staryz_ny*staryz_nz, &
+         MPI_DOUBLE_PRECISION, MPI_sum, MPI_COMM_WORLD, ierr)
+    call mpi_allreduce(staryz_colnv, staryz2_colnv, staryz_ny*staryz_nz*staryz_nv, &
+         MPI_DOUBLE_PRECISION, MPI_sum, MPI_COMM_WORLD, ierr)
 
-    call mpi_reduce(startran_coln, startran2_coln, startran_ny*startran_nz*startran_ntrans, &
-         MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
-!!$    call mpi_reduce(startran_colnv, startran2_colnv, startran_ny*startran_nz*startran_nv*startran_ntrans, &
-!!$         MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+    call mpi_allreduce(startran_coln, startran2_coln, startran_ny*startran_nz*startran_ntrans, &
+         MPI_DOUBLE_PRECISION, MPI_sum,  MPI_COMM_WORLD, ierr)
+    !call mpi_reduce(startran_colnv, startran2_colnv, startran_ny*startran_nz*startran_nv*startran_ntrans, &
+    !     MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
     
-
+    
     ! compute the average
-    if (taskid == 0) then
-       plrtp_n   = plrtp2_n/numtasks
-       plrtp_v   = plrtp2_v/numtasks
-       plrtp_v2  = plrtp2_v2/numtasks
-       
-       plxyz_colnxy = plxyz2_colnxy/numtasks
-       plxyz_colnyz = plxyz2_colnyz/numtasks
-       plxyz_colnxz = plxyz2_colnxz/numtasks
+    
+    plrtp_n   = plrtp2_n/numtasks
+    plrtp_v   = plrtp2_v/numtasks
+    plrtp_v2  = plrtp2_v2/numtasks
 
-       staryz_coln = staryz2_coln/numtasks
-       staryz_colnv = staryz2_colnv/numtasks
+    plxyz_colnxy = plxyz2_colnxy/numtasks
+    plxyz_colnyz = plxyz2_colnyz/numtasks
+    plxyz_colnxz = plxyz2_colnxz/numtasks
 
-       startran_coln = startran2_coln/numtasks
-!!$       startran_colnv = startran2_colnv/numtasks
-    endif
+    staryz_coln = staryz2_coln/numtasks
+    staryz_colnv = staryz2_colnv/numtasks
+
+    startran_coln = startran2_coln/numtasks
+    !startran_colnv = startran2_colnv/numtasks
+
+
+!!$        ! reduce results
+!!$    call mpi_reduce(plrtp_n, plrtp2_n, ncells, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+!!$    call mpi_reduce(plrtp_v, plrtp2_v, ncells*3, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+!!$    call mpi_reduce(plrtp_v2, plrtp2_v2, ncells*3, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+!!$    call mpi_reduce(plrtp_vs, plrtp2_vs, ncells*plrtp_nvs, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+!!$    
+!!$    call mpi_reduce(plxyz_colnxy, plxyz2_colnxy, plxyz_nx*plxyz_ny, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+!!$    call mpi_reduce(plxyz_colnyz, plxyz2_colnyz, plxyz_ny*plxyz_nz, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+!!$    call mpi_reduce(plxyz_colnxz, plxyz2_colnxz, plxyz_nx*plxyz_nz, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+!!$    
+!!$    call mpi_reduce(staryz_coln, staryz2_coln, staryz_ny*staryz_nz, &
+!!$         MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+!!$    call mpi_reduce(staryz_colnv, staryz2_colnv, staryz_ny*staryz_nz*staryz_nv, &
+!!$         MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+!!$
+!!$    call mpi_reduce(startran_coln, startran2_coln, startran_ny*startran_nz*startran_ntrans, &
+!!$         MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+!!$    !call mpi_reduce(startran_colnv, startran2_colnv, startran_ny*startran_nz*startran_nv*startran_ntrans, &
+!!$    !     MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+!!$    
+!!$
+!!$    ! compute the average
+!!$    if (taskid == 0) then
+!!$       plrtp_n   = plrtp2_n/numtasks
+!!$       plrtp_v   = plrtp2_v/numtasks
+!!$       plrtp_v2  = plrtp2_v2/numtasks
+!!$       
+!!$       plxyz_colnxy = plxyz2_colnxy/numtasks
+!!$       plxyz_colnyz = plxyz2_colnyz/numtasks
+!!$       plxyz_colnxz = plxyz2_colnxz/numtasks
+!!$
+!!$       staryz_coln = staryz2_coln/numtasks
+!!$       staryz_colnv = staryz2_colnv/numtasks
+!!$
+!!$       startran_coln = startran2_coln/numtasks
+!!$       !startran_colnv = startran2_colnv/numtasks
+!!$    endif
 
     call MPI_BARRIER( MPI_COMM_WORLD, ierr )
 

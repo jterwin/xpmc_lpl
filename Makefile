@@ -45,6 +45,7 @@ FFLAGS += -cpp
 
 # add hdf5 support
 LDLIBS = -lhdf5_fortran -lhdf5
+#LDLIBS = -l:libhdf5_fortran.a -l:libhdf5.a
 
 # add include and library paths on Mac (for Macports paths)
 UNAME_S := $(shell uname -s)
@@ -67,6 +68,14 @@ MAINO = main.o
 ifeq (mpi,$(findstring mpi,$(MAKECMDGOALS)))
   FC = mpif90
   MAINO = mpi_main.o
+
+  FFLAGS += -DHDF_MPI
+
+#  FC = gfortran
+#  FFLAGS +=  -Wl,-flat_namespace # -Wl,-commons,use_dylibs
+#  LDINC += -I/opt/local/include/openmpi-gcc49 -I/opt/local/lib/openmpi-gcc49
+#  LDFLAGS += -L/opt/local/lib/openmpi-gcc49
+#  LDLIBS += -lmpi_usempif08 -lmpi_usempi_ignore_tkr -lmpi_mpifh -lmpi
 endif
 
 

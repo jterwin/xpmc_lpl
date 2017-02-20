@@ -441,6 +441,11 @@ contains
     !
     call hdf_write_dataset(loc_id, "photo_ion/t_ion_thin", t_ion_thin)
     call hdf_write_dataset(loc_id, "photo_ion/dp_ion_thin", dP_ion_thin)
+    
+    
+    if (present(groupname)) then
+       call hdf_close_group(group_id)
+    end if
 
     ! close file
     call hdf_close_file(file_id)

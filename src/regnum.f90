@@ -415,7 +415,7 @@ contains
     call ReadTommiSol(tommisol)
     tommisol%r(1) = 1.0_dp
     forall(iv = 1:staryz_nv) vc(iv) = staryz_vmin + (real(iv,dp)-0.5_dp)*staryz_delv
-    write(*,'(A,100F6.2)') "vc = ", vc/vt0
+    !write(*,'(A,100F6.2)') "vc = ", vc/vt0
 
     write(*,'(A)') "create r_tab, coln_tab, colnv_tab"
     do ii = 1, N_tab
@@ -457,7 +457,7 @@ contains
        colnv_tab(:,ii) = colnv_tab(:,ii) + (0.5*ns*ds/sqrt(2.0_dp*pi)/vts)*exp(-0.5_dp*(vc(:)/vts)**2)
        colnv_tab(:,ii) = colnv_tab(:,ii)*staryz_delv
        
-       write(*,'(2I5,4ES12.3)') ii, nstep, r_tab(ii), s_top, coln_tab(ii), sum(colnv_tab(:,ii))
+       !write(*,'(2I5,4ES12.3)') ii, nstep, r_tab(ii), s_top, coln_tab(ii), sum(colnv_tab(:,ii))
     end do
     
     coln_tab(:)    = coln_tab(:)*2.0_dp
@@ -627,7 +627,7 @@ contains
 !!$    startran_colnv(:,:,:,:) = startran_colnv(:,:,:,:) * (W/startran_dely/startran_delz)
 
     ! fix startran_coln, startran_colnv
-    write(*,'(A)') "fix staryz_coln, staryz_colnv"
+    write(*,'(A)') "fix startran_coln, startran_colnv"
     do it = 1, startran_ntrans
        MMY1 = max( floor((startran_ypos(it)-r0-Startran_ymin)/startran_dely), 0)
        MMY2 = min( floor((startran_ypos(it)+r0-startran_ymin)/startran_dely), startran_ny-1)
@@ -817,7 +817,7 @@ contains
   subroutine write_results_hdf(filename, groupname)
 
     use hdf5_utils
-    
+
     character(len=*), intent(in) :: filename              !< the filename
     character(len=*), intent(in), optional :: groupname   !< the subgroup name
 
@@ -827,6 +827,8 @@ contains
     ! bin edges
     real(dp), allocatable :: r(:), theta(:), phi(:), x(:), y(:), z(:), v(:)
     integer :: ii
+
+    integer :: ierr
 
 
     ! 
@@ -948,6 +950,10 @@ contains
     call hdf_write_dataset(loc_id, "startran/coln", startran_coln)
 !!$    call hdf_write_dataset(loc_id, "startran/colnv", startran_colnv)
 
+    
+    if (present(groupname)) then
+       call hdf_close_group(group_id)
+    end if
     
     !
     ! close file
