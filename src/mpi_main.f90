@@ -58,8 +58,10 @@ program xpmc_mpi
   if (taskid == 0) then
      call print_stuff_init()
   endif
-
-  call init_hdf_file(outfile)
+  
+  if (taskid == 0) then
+     call init_hdf_file(outfile)
+  endif
 
   ! these inits are only done on NODE 0
   if (taskid == 0) then
@@ -80,9 +82,10 @@ program xpmc_mpi
   call my_bcast()
 
   ! write out inititial state
-  call write_results(outfile, 'init')
-  call write_ionization(outfile, 'init')
-
+  if (taskid == 0) then
+     call write_results(outfile, 'init')
+     call write_ionization(outfile, 'init')
+  endif
 
   ! do work on each node
   write(*,*) "sim-ing"
@@ -101,9 +104,10 @@ program xpmc_mpi
   call MPI_BARRIER( MPI_COMM_WORLD, ierr )
   
   write(*,*) "returned before"
-
-  call write_results(outfile, 'final')
-
+  
+  if (taskid == 0) then
+     call write_results(outfile, 'final')
+  endif
   ! write out results
 !!$  if (taskid == 0) then
      !call write_results('restart.txt')

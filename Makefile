@@ -69,7 +69,7 @@ ifeq (mpi,$(findstring mpi,$(MAKECMDGOALS)))
   FC = mpif90
   MAINO = mpi_main.o
 
-  FFLAGS += -DHDF_MPI
+  #FFLAGS += -DHDF_MPI
 
 #  FC = gfortran
 #  FFLAGS +=  -Wl,-flat_namespace # -Wl,-commons,use_dylibs
