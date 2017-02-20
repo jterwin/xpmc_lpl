@@ -828,10 +828,10 @@ contains
     real(dp), allocatable :: r(:), theta(:), phi(:), x(:), y(:), z(:), v(:)
     integer :: ii
 
-    integer :: ierr
-
-
-    ! 
+    
+    !
+    ! open file and group
+    !
     write(*,*) "writing to hdf file " // filename
     
     ! open file

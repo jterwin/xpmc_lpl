@@ -40,17 +40,15 @@ program xpmc_mpi
 
   ! interpret x_vdf
   nstep_vdf = count(x_vdf >= 0.0_dp)
-  if (nstep_vdf .gt. 1) then
-     FORALL(i=1:nstep_vdf) r_vdf(i) = 1.0_dp-0.5_dp*exp(-0.5_dp*x_vdf(i)**2)*(x_vdf(i)**2+2.0_dp)
+  if (nstep_vdf > 1) then
+     forall(i=1:nstep_vdf) r_vdf(i) = 1.0_dp-0.5_dp*exp(-0.5_dp*x_vdf(i)**2)*(x_vdf(i)**2+2.0_dp)
      r_vdf(nstep_vdf+1) = 1.0_dp
   else
      nstep_vdf = 1
      r_vdf(1) = 0.0_dp
      r_vdf(2) = 1.0_dp
   endif
-  FORALL(i=1:nstep_vdf) w_vdf(i) = r_vdf(i+1)-r_vdf(i)
-
-  write(*,*) outfile, nstep_vdf
+  forall(i=1:nstep_vdf) w_vdf(i) = r_vdf(i+1)-r_vdf(i)
   
   call init_alea(taskid)
   call init_regnum()
@@ -256,82 +254,45 @@ contains
 
     integer :: ncells
     ncells = plrtp_nr*plrtp_ntheta*plrtp_nphi
-
+    
+    
     ! reduce results
-    call mpi_allreduce(plrtp_n, plrtp2_n, ncells, MPI_DOUBLE_PRECISION, MPI_sum, MPI_COMM_WORLD, ierr)
-    call mpi_allreduce(plrtp_v, plrtp2_v, ncells*3, MPI_DOUBLE_PRECISION, MPI_sum, MPI_COMM_WORLD, ierr)
-    call mpi_allreduce(plrtp_v2, plrtp2_v2, ncells*3, MPI_DOUBLE_PRECISION, MPI_sum, MPI_COMM_WORLD, ierr)
-    call mpi_allreduce(plrtp_vs, plrtp2_vs, ncells*plrtp_nvs, MPI_DOUBLE_PRECISION, MPI_sum, MPI_COMM_WORLD, ierr)
+    call mpi_reduce(plrtp_n, plrtp2_n, ncells, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+    call mpi_reduce(plrtp_v, plrtp2_v, ncells*3, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+    call mpi_reduce(plrtp_v2, plrtp2_v2, ncells*3, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+    call mpi_reduce(plrtp_vs, plrtp2_vs, ncells*plrtp_nvs, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
     
-    call mpi_allreduce(plxyz_colnxy, plxyz2_colnxy, plxyz_nx*plxyz_ny, MPI_DOUBLE_PRECISION, MPI_sum, MPI_COMM_WORLD, ierr)
-    call mpi_allreduce(plxyz_colnyz, plxyz2_colnyz, plxyz_ny*plxyz_nz, MPI_DOUBLE_PRECISION, MPI_sum, MPI_COMM_WORLD, ierr)
-    call mpi_allreduce(plxyz_colnxz, plxyz2_colnxz, plxyz_nx*plxyz_nz, MPI_DOUBLE_PRECISION, MPI_sum, MPI_COMM_WORLD, ierr)
+    call mpi_reduce(plxyz_colnxy, plxyz2_colnxy, plxyz_nx*plxyz_ny, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+    call mpi_reduce(plxyz_colnyz, plxyz2_colnyz, plxyz_ny*plxyz_nz, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+    call mpi_reduce(plxyz_colnxz, plxyz2_colnxz, plxyz_nx*plxyz_nz, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
     
-    call mpi_allreduce(staryz_coln, staryz2_coln, staryz_ny*staryz_nz, &
-         MPI_DOUBLE_PRECISION, MPI_sum, MPI_COMM_WORLD, ierr)
-    call mpi_allreduce(staryz_colnv, staryz2_colnv, staryz_ny*staryz_nz*staryz_nv, &
-         MPI_DOUBLE_PRECISION, MPI_sum, MPI_COMM_WORLD, ierr)
+    call mpi_reduce(staryz_coln, staryz2_coln, staryz_ny*staryz_nz, &
+         MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+    call mpi_reduce(staryz_colnv, staryz2_colnv, staryz_ny*staryz_nz*staryz_nv, &
+         MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
 
-    call mpi_allreduce(startran_coln, startran2_coln, startran_ny*startran_nz*startran_ntrans, &
-         MPI_DOUBLE_PRECISION, MPI_sum,  MPI_COMM_WORLD, ierr)
+    call mpi_reduce(startran_coln, startran2_coln, startran_ny*startran_nz*startran_ntrans, &
+         MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
     !call mpi_reduce(startran_colnv, startran2_colnv, startran_ny*startran_nz*startran_nv*startran_ntrans, &
     !     MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
     
-    
+
     ! compute the average
-    
-    plrtp_n   = plrtp2_n/numtasks
-    plrtp_v   = plrtp2_v/numtasks
-    plrtp_v2  = plrtp2_v2/numtasks
+    if (taskid == 0) then
+       plrtp_n   = plrtp2_n/numtasks
+       plrtp_v   = plrtp2_v/numtasks
+       plrtp_v2  = plrtp2_v2/numtasks
+       
+       plxyz_colnxy = plxyz2_colnxy/numtasks
+       plxyz_colnyz = plxyz2_colnyz/numtasks
+       plxyz_colnxz = plxyz2_colnxz/numtasks
 
-    plxyz_colnxy = plxyz2_colnxy/numtasks
-    plxyz_colnyz = plxyz2_colnyz/numtasks
-    plxyz_colnxz = plxyz2_colnxz/numtasks
+       staryz_coln = staryz2_coln/numtasks
+       staryz_colnv = staryz2_colnv/numtasks
 
-    staryz_coln = staryz2_coln/numtasks
-    staryz_colnv = staryz2_colnv/numtasks
-
-    startran_coln = startran2_coln/numtasks
-    !startran_colnv = startran2_colnv/numtasks
-
-
-!!$        ! reduce results
-!!$    call mpi_reduce(plrtp_n, plrtp2_n, ncells, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
-!!$    call mpi_reduce(plrtp_v, plrtp2_v, ncells*3, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
-!!$    call mpi_reduce(plrtp_v2, plrtp2_v2, ncells*3, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
-!!$    call mpi_reduce(plrtp_vs, plrtp2_vs, ncells*plrtp_nvs, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
-!!$    
-!!$    call mpi_reduce(plxyz_colnxy, plxyz2_colnxy, plxyz_nx*plxyz_ny, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
-!!$    call mpi_reduce(plxyz_colnyz, plxyz2_colnyz, plxyz_ny*plxyz_nz, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
-!!$    call mpi_reduce(plxyz_colnxz, plxyz2_colnxz, plxyz_nx*plxyz_nz, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
-!!$    
-!!$    call mpi_reduce(staryz_coln, staryz2_coln, staryz_ny*staryz_nz, &
-!!$         MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
-!!$    call mpi_reduce(staryz_colnv, staryz2_colnv, staryz_ny*staryz_nz*staryz_nv, &
-!!$         MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
-!!$
-!!$    call mpi_reduce(startran_coln, startran2_coln, startran_ny*startran_nz*startran_ntrans, &
-!!$         MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
-!!$    !call mpi_reduce(startran_colnv, startran2_colnv, startran_ny*startran_nz*startran_nv*startran_ntrans, &
-!!$    !     MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
-!!$    
-!!$
-!!$    ! compute the average
-!!$    if (taskid == 0) then
-!!$       plrtp_n   = plrtp2_n/numtasks
-!!$       plrtp_v   = plrtp2_v/numtasks
-!!$       plrtp_v2  = plrtp2_v2/numtasks
-!!$       
-!!$       plxyz_colnxy = plxyz2_colnxy/numtasks
-!!$       plxyz_colnyz = plxyz2_colnyz/numtasks
-!!$       plxyz_colnxz = plxyz2_colnxz/numtasks
-!!$
-!!$       staryz_coln = staryz2_coln/numtasks
-!!$       staryz_colnv = staryz2_colnv/numtasks
-!!$
-!!$       startran_coln = startran2_coln/numtasks
-!!$       !startran_colnv = startran2_colnv/numtasks
-!!$    endif
+       startran_coln = startran2_coln/numtasks
+       !startran_colnv = startran2_colnv/numtasks
+    endif
 
     call MPI_BARRIER( MPI_COMM_WORLD, ierr )
 
