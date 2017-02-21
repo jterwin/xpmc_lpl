@@ -103,7 +103,7 @@ def plot_trans_coln(filename, groupname, sigma=2.0e-23, save_figures=False):
     ax.set_title('Approx transmission during transit')
 
     if save_figures:
-        plt.savefig('trans_vs_time.png')
+        plt.savefig('images/trans_vs_time.png')
 
 
 def plot_trans_coln(filename, groupname, sigma=2.0e-23, save_figures=False):
@@ -197,7 +197,7 @@ def plot_trans_coln(filename, groupname, sigma=2.0e-23, save_figures=False):
     ax.set_title('Approx transmission during transit')
 
     if save_figures:
-        plt.savefig('trans_vs_time.png')
+        plt.savefig('images/trans_vs_time.png')
 
         
 def plot_trans_anim_coln(filename, groupname, sigma=2.0e-23, save_figures=False):
