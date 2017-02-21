@@ -13,7 +13,7 @@ Here is a summary of the current results.
 
 ### Basics
 
-![number density in xy plane](plrtg_nxy.png)
+![number density in xy plane](docs/images/plrtg_nxy.png)
 
 ![photo ionization with shielding](ionization.png)
 
