@@ -96,7 +96,7 @@ def plot_ionization(filename, groupname, save_figures=False):
     fig, axs = plt.subplots(2, 2, sharex=True, sharey=True)
     
     pc = axs[0,0].pcolormesh(x, y, col_avg*1.26e-22,
-                                 norm=LogNorm(vmin=1e-2, vmax=4, clip=True), cmap='Blues')
+                                 norm=LogNorm(vmin=1e-2, vmax=4, clip=False), cmap='Blues')
     fig.colorbar(pc, ax=axs[0,0], extend='max')
     axs[0,0].set_title('col-avg in x-y plane')
 
@@ -157,17 +157,20 @@ def plot_plxyz_coln(filename, groupname, save_figures=False):
 
     # column density in xy plane (plotted with orbit)
     fig, ax = plt.subplots()
-    pc = ax.pcolormesh(x, y, colnxy, norm=LogNorm(vmin = 1e18, clip=True) )
+    #pc = ax.pcolormesh(x, y, colnxy, norm=LogNorm(vmin = 1e19, clip=True) )
+    pc = ax.pcolormesh(x, y, colnxy, norm=LogNorm() )
+
     #pc.cmap.set_over('k')
     ax.add_patch(patches.Circle((0,0), 1, facecolor='k'))
     fig.colorbar(pc, ax=ax, extend='min')
 
-    t = np.linspace(-1, 1)
+    t = np.linspace(0, 2*np.pi)
     L = R_orbit/R_planet
     ax.plot(L*(np.cos(t)-1), L*np.sin(t), 'k:')
 
-    ax.set_xlim(-20,20)
-    ax.set_ylim(-20,20)
+    #ax.set_xlim(-20,20)
+    #ax.set_ylim(-20,20)
+    ax.set_aspect('equal')
     ax.set_title('Col Den in the xy plane')
 
     if save_figures:

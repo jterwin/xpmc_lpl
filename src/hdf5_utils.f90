@@ -138,8 +138,11 @@ module HDF5_utils
 
   ! precision for this file
   integer, parameter :: sp = kind(1.0)     ! single precision
-  integer, parameter :: dp = kind(1.0d0)   ! double precision    
+  integer, parameter :: dp = kind(1.0d0)   ! double precision
 
+  !
+  logical :: hdf_print_messages = .false.
+  
 contains
 
   
@@ -166,8 +169,10 @@ contains
 
     integer :: hdferror
     character(len=16) :: status2, action2
-    
-    write(*,'(A)') "->hdf_open_file"
+
+    if (hdf_print_messages) then
+       write(*,'(A)') "->hdf_open_file: " // trim(filename)
+    end if
     
     ! open hdf5 interface
     call h5open_f(hdferror)
@@ -211,8 +216,10 @@ contains
 
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_close_file"
-
+    if (hdf_print_messages) then
+       write(*,'(A)') "->hdf_close_file"
+    end if
+    
     call h5fclose_f(file_id, hdferror)
     !write(*,'(A20,I0)') "h5fclose: ", hdferror
 
@@ -230,8 +237,10 @@ contains
     integer(HID_T) :: grp_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_create_group"
-
+    if (hdf_print_messages) then
+       write(*,'(A)') "->hdf_create_group: " // trim(group_name)
+    end if
+    
     call h5gcreate_f(loc_id, group_name, grp_id, hdferror)
     !write(*,'(A20,I0)') "h5gcreate: ", hdferror
 
@@ -250,8 +259,10 @@ contains
     
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_open_group"
-
+    if (hdf_print_messages) then
+       write(*,'(A)') "->hdf_open_group: " // trim(group_name)
+    end if
+    
     call h5gopen_f(loc_id, group_name, group_id, hdferror)
     !write(*,'(A20,I0)') "h5gcreate: ", hdferror
     
@@ -265,8 +276,10 @@ contains
     
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_close_group"
-
+    if (hdf_print_messages) then
+       write(*,'(A)') "->hdf_close_group"
+    end if
+    
     call h5gclose_f(group_id, hdferror)
     !write(*,'(A20,I0)') "h5gclose: ", hdferror
     
@@ -284,8 +297,10 @@ contains
     
     integer :: hdferror, pos, cpos, str_len
     
-    write(*,'(A)') "->hdf_exists: " // obj_name
-
+    if (hdf_print_messages) then
+       write(*,'(A)') "->hdf_exists: " // obj_name
+    end if
+    
     ! check intermediate paths (subgroups)
     str_len = len_trim(obj_name)
     cpos = 0
@@ -305,7 +320,7 @@ contains
 
        ! return if intermediate path fails
        if (exists .eqv. .false.) then
-          write(*,'(A,A,A)') " subpath '", obj_name(1:cpos-1), "' does not exist, return false"
+          !write(*,'(A,A,A)') " subpath '", obj_name(1:cpos-1), "' does not exist, return false"
           return
        end if
        
@@ -316,7 +331,7 @@ contains
        call h5lexists_f(loc_id, obj_name, exists, hdferror)
        !write(*,*) obj_name, exists
        if (exists .eqv. .false.) then
-          write(*,'(A,A,A)') " object '", obj_name, "' does not exist, return false"
+          !write(*,'(A,A,A)') " object '", obj_name, "' does not exist, return false"
           return
        end if
     end if
@@ -336,7 +351,9 @@ contains
     integer(HID_T) :: dset_id, dspace_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_get_rank"
+    if (hdf_print_messages) then
+       write(*,'(A)') "->hdf_get_rank"
+    end if
     
     ! open dataset
     call h5dopen_f(loc_id, dset_name, dset_id, hdferror)
@@ -366,8 +383,10 @@ contains
     integer(HSIZE_T) :: dset_dims(6), max_dims(6)
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_get_dims"
-
+    if (hdf_print_messages) then
+       write(*,'(A)') "->hdf_get_dims"
+    end if
+    
     ! open dataset
     call h5dopen_f(loc_id, dset_name, dset_id, hdferror)
 
@@ -405,8 +424,10 @@ contains
     integer(HID_T) :: dset_id, dspace_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_write_dataset_double_0"
-
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_write_dataset_double_0: " // trim(dset_name)
+    end if
+    
     ! set rank and dims
     dims = (/ 0 /)
 
@@ -442,8 +463,10 @@ contains
     integer(HID_T) :: dset_id, dspace_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_write_dataset_double_1"
-
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_write_dataset_double_1: " // trim(dset_name)
+    end if
+    
     ! set rank and dims
     rank = 1
     dims = shape(data, KIND=HID_T)
@@ -480,7 +503,9 @@ contains
     integer(HID_T) :: dset_id, dspace_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_write_dataset_double_2"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_write_dataset_double_2: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 2
@@ -518,7 +543,9 @@ contains
     integer(HID_T) :: dset_id, dspace_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_write_dataset_double_3"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_write_dataset_double_3: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 3
@@ -556,7 +583,9 @@ contains
     integer(HID_T) :: dset_id, dspace_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_write_dataset_double_4"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_write_dataset_double_4: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 4
@@ -594,7 +623,9 @@ contains
     integer(HID_T) :: dset_id, dspace_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_write_dataset_double_4"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_write_dataset_double_5: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 5
@@ -632,7 +663,9 @@ contains
     integer(HID_T) :: dset_id, dspace_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_write_dataset_double_4"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_write_dataset_double_6: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 6
@@ -675,7 +708,9 @@ contains
     integer(HID_T) :: dset_id, dspace_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_write_dataset_integer_0"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_write_dataset_integer_0: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     dims = (/ 0 /)
@@ -712,7 +747,9 @@ contains
     integer(HID_T) :: dset_id, dspace_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_write_dataset_integer_1"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_write_dataset_integer_1: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 1
@@ -750,7 +787,9 @@ contains
     integer(HID_T) :: dset_id, dspace_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_write_dataset_integer_2"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_write_dataset_integer_2: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 2
@@ -788,7 +827,9 @@ contains
     integer(HID_T) :: dset_id, dspace_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_write_dataset_integer_3"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_write_dataset_integer_3: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 3
@@ -826,7 +867,9 @@ contains
     integer(HID_T) :: dset_id, dspace_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_write_dataset_integer_4"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_write_dataset_integer_4: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 4
@@ -864,7 +907,9 @@ contains
     integer(HID_T) :: dset_id, dspace_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_write_dataset_integer_5"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_write_dataset_integer_5: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 5
@@ -902,7 +947,9 @@ contains
     integer(HID_T) :: dset_id, dspace_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_write_dataset_integer_6"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_write_dataset_integer_6: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 6
@@ -946,7 +993,9 @@ contains
     integer(HID_T) :: dset_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_read_dataset_double_0"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_read_dataset_integer_0: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     dims = (/ 0 /)
@@ -977,7 +1026,9 @@ contains
     integer(HID_T) :: dset_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_read_dataset_integer_1"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_read_dataset_integer_1: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 1
@@ -1009,7 +1060,9 @@ contains
     integer(HID_T) :: dset_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_read_dataset_integer_2"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_read_dataset_integer_2: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 2
@@ -1041,7 +1094,9 @@ contains
     integer(HID_T) :: dset_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_read_dataset_integer_3"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_read_dataset_integer_3: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 3
@@ -1073,7 +1128,9 @@ contains
     integer(HID_T) :: dset_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_read_dataset_integer_4"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_read_dataset_integer_4: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 4
@@ -1105,7 +1162,9 @@ contains
     integer(HID_T) :: dset_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_read_dataset_integer_5"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_read_dataset_integer_5: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 5
@@ -1137,7 +1196,9 @@ contains
     integer(HID_T) :: dset_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_read_dataset_integer_6"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_read_dataset_integer_6: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 6
@@ -1175,7 +1236,9 @@ contains
     integer(HID_T) :: dset_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_read_dataset_double_0"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_read_dataset_double_0: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     dims = (/ 0 /)
@@ -1206,7 +1269,9 @@ contains
     integer(HID_T) :: dset_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_read_dataset_double_1"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_read_dataset_double_1: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 1
@@ -1238,7 +1303,9 @@ contains
     integer(HID_T) :: dset_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_read_dataset_double_2"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_read_dataset_double_1: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 2
@@ -1270,7 +1337,9 @@ contains
     integer(HID_T) :: dset_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_read_dataset_double_3"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_read_dataset_double_3: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 3
@@ -1302,7 +1371,9 @@ contains
     integer(HID_T) :: dset_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_read_dataset_double_4"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_read_dataset_double_4: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 4
@@ -1334,7 +1405,9 @@ contains
     integer(HID_T) :: dset_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_read_dataset_double_5"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_read_dataset_double_5: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 5
@@ -1366,7 +1439,9 @@ contains
     integer(HID_T) :: dset_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_read_dataset_double_6"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_read_dataset_double_6: " // trim(dset_name)
+    end if
 
     ! set rank and dims
     rank = 6
@@ -1405,7 +1480,9 @@ contains
     integer(HID_T) :: obj_id, aspace_id, attr_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_write_attr_double_0"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_write_attr_double_0: " // trim(obj_name) // "/" //trim(attr_name)
+    end if
 
     ! open object
     if (obj_name == "") then
@@ -1451,7 +1528,9 @@ contains
     integer(HID_T) :: obj_id, aspace_id, attr_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_write_attr_double_1"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_write_attr_double_1: " // trim(obj_name) // "/" //trim(attr_name)
+    end if
 
     ! open object
     if (obj_name == "") then
@@ -1497,7 +1576,9 @@ contains
     integer(HID_T) :: obj_id, aspace_id, attr_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_write_attr_integer_0"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_write_attr_integer_0: " // trim(obj_name) // "/" // trim(attr_name)
+    end if
 
     ! open object
     if (obj_name == "") then
@@ -1543,7 +1624,9 @@ contains
     integer(HID_T) :: obj_id, aspace_id, attr_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_write_attr_integer_1"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_write_attr_integer_1: " // trim(obj_name) // "/" //trim(attr_name)
+    end if
 
     ! open object
     if (obj_name == "") then
@@ -1577,14 +1660,6 @@ contains
     
   end subroutine hdf_write_attr_integer_1
 
-!!$  !>  \brief writes a scalar attribute
-!!$  subroutine hdf_write_attr_integer_0()
-!!$  end subroutine hdf_write_attr_integer_0
-
-!!$  !>  \brief writes a scalar attribute
-!!$  subroutine hdf_write_attr_integer_1()
-!!$  end subroutine hdf_write_attr_integer_1
-
   !  \brief writes a string attribute
   subroutine hdf_write_attr_string(loc_id, obj_name, attr_name, data)
   
@@ -1597,7 +1672,9 @@ contains
     integer(HID_T) :: obj_id, type_id, aspace_id, attr_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_write_attr_string"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_write_attr_string: " // trim(obj_name) // "/" //trim(attr_name)
+    end if
 
     ! open object
     if (obj_name == "") then
@@ -1652,7 +1729,9 @@ contains
     integer(HID_T) :: obj_id, attr_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_read_attr_double_0"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_read_attr_double_0: " // trim(obj_name) // "/" //trim(attr_name)
+    end if
 
     ! open object
     if (obj_name == "") then
@@ -1691,7 +1770,9 @@ contains
     integer(HID_T) :: obj_id, attr_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_read_attr_double_1"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_read_attr_double_1: " // trim(obj_name) // "/" //trim(attr_name)
+    end if
 
     ! open object
     if (obj_name == "") then
@@ -1733,7 +1814,9 @@ contains
     integer(HID_T) :: obj_id, attr_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_read_attr_double_0"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_read_attr_integer_0: " // trim(obj_name) // "/" //trim(attr_name)
+    end if
 
     ! open object
     if (obj_name == "") then
@@ -1772,7 +1855,9 @@ contains
     integer(HID_T) :: obj_id, attr_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_read_attr_double_1"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_read_attr_integer_1: " // trim(obj_name) // "/" //trim(attr_name)
+    end if
 
     ! open object
     if (obj_name == "") then
@@ -1814,7 +1899,9 @@ contains
     integer(HID_T) :: obj_id, type_id, attr_id
     integer :: hdferror
 
-    write(*,'(A)') "->hdf_read_attr_string"
+    if (hdf_print_messages) then
+       write(*,'(A)') "--->hdf_read_attr_string: " // trim(obj_name) // "/" //trim(attr_name)
+    end if
 
     ! open object
     if (obj_name == "") then

@@ -347,18 +347,16 @@ contains
   subroutine write_ionization(filename, groupname)
 
     character(len=*), intent(in) :: filename   !< the filename    
-    character(len=*), intent(in), optional :: groupname  !< optional subgroup within hdf file
+    character(len=*), intent(in) :: groupname  !< optional subgroup within hdf file
 
     integer :: len
 
     len = len_trim(filename)
 
     if (filename((len-2):len) == ".h5") then
-       if (present(groupname)) then
-          call write_ionization_hdf(filename, groupname)
-       else
-          call write_ionization_hdf(filename)
-       end if
+
+       call write_ionization_hdf(filename, groupname)
+
     else if (filename((len-3):len) == ".txt") then
        call write_ionization_txt(filename)
     end if
@@ -403,20 +401,24 @@ contains
 
     use hdf5_utils
 
-    character(len=*), intent(in) :: filename             !< the hdf filename    
-    character(len=*), intent(in), optional :: groupname  !< optional subgroup within hdf file
+    character(len=*), intent(in) :: filename    !< the hdf filename    
+    character(len=*), intent(in) :: groupname   !< subgroup within hdf file
 
     integer(HID_T) :: file_id, loc_id, group_id
     logical :: link_exists
 
     ! 
-    write(*,*) "writing photoionization to hdf file " // filename
+    if (len_trim(groupname) > 0) then
+       write(*,*) "writing ionization to hdf file " // trim(filename) // "/" // trim(groupname)
+    else
+       write(*,*) "writing ionization to hdf file " // trim(filename)
+    end if
 
     ! open file
     call hdf_open_file(file_id,  filename, STATUS='OLD', ACTION='WRITE')
 
     ! open group
-    if (present(groupname)) then
+    if (len_trim(groupname) > 0) then
        call hdf_exists(file_id, groupname, link_exists)
        if (link_exists) then
           call hdf_open_group(file_id, groupname, group_id)
@@ -443,7 +445,7 @@ contains
     call hdf_write_dataset(loc_id, "photo_ion/dp_ion_thin", dP_ion_thin)
     
     
-    if (present(groupname)) then
+    if (len_trim(groupname) > 0) then
        call hdf_close_group(group_id)
     end if
 

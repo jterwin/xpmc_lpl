@@ -13,27 +13,41 @@ program xpmc_mpi
   implicit none
 
 
-  integer :: i
-  integer :: nstep_vdf
+  integer :: i, ni
+  logical :: all_views
+  character(len=7) itername
+  
+  integer :: nstep_vdf, niters
   real(dp) :: x_vdf(20), r_vdf(20), w_vdf(20)
   character(len=128) :: infile, outfile
   
   integer :: ierr, taskid, numtasks
 
-  NAMELIST /run_inputs/ N_particles, dt, F_ion, x_vdf, infile, outfile
+  NAMELIST /run_inputs/ N_particles, dt, niters, F_ion, x_vdf, infile, outfile
 
-
+  !
   ! get MPI information
+  !
+  
   call MPI_INIT( ierr )
   call MPI_COMM_RANK( MPI_COMM_WORLD, taskid, ierr )
   call MPI_COMM_SIZE( MPI_COMM_WORLD, numtasks, ierr )
   write(*,*) "starting on ", taskid, " of ", numtasks
 
 
+  !
   ! load from 'inputs.txt'
+  !
+  
+  write(*,'(A)') ""
+  write(*,'(A)') "read inputs.txt"
+
+  ! defaults
   x_vdf(:) = -1.0_dp
   infile = "tommi"
   outfile = "restart.h5"
+  niters = 1
+  
   open(unit=8,file="inputs.txt", status='OLD', recl=80, delim='APOSTROPHE')
   read(unit=8,nml=run_inputs)
   close(unit=8)
@@ -49,78 +63,94 @@ program xpmc_mpi
      r_vdf(2) = 1.0_dp
   endif
   forall(i=1:nstep_vdf) w_vdf(i) = r_vdf(i+1)-r_vdf(i)
-  
+
+  !
   call init_alea(taskid)
   call init_regnum()
 
   if (taskid == 0) then
+
+     !
      call print_stuff_init()
-  endif
-  
-  if (taskid == 0) then
-     call init_hdf_file(outfile)
-  endif
 
-  ! these inits are only done on NODE 0
-  if (taskid == 0) then
-     call read_results(infile)
-     !call init_hdf_file(outfile)
-     !call write_results(outfile, 'init')
-
-     !call init_ionization()
-  endif
-
-  ! compute forces
-  if (taskid == 0) then
+     !
+     call read_results(infile)     
      call update_ionization()
+
+     !
+     call init_hdf_file(outfile)
+     all_views = .false.
+     call write_results(outfile, 'init', all_views)
+
   endif
+
 
   ! send arrays to all nodes
   call MPI_BARRIER( MPI_COMM_WORLD, ierr )
   call my_bcast()
 
-  ! write out inititial state
-  if (taskid == 0) then
-     call write_results(outfile, 'init')
-     !call write_ionization(outfile, 'init')
-  endif
+  
+  ! do intermediate iterations
+  all_views = .false.
+  do ni = 1, niters
 
-  ! do work on each node
-  write(*,*) "sim-ing"
-  call sim_particles()
+     write(*,'(A,I2,A,I0,A)') "on id = ", taskid,", doing iteration ", ni, ":"
+     
+     !
+     call sim_particles()
 
-  call MPI_BARRIER( MPI_COMM_WORLD, ierr )
+     !
+     call MPI_BARRIER( MPI_COMM_WORLD, ierr )
+     call my_reduce()
+     
+     !
+     if (taskid == 0) then
+        call scale_results(all_views)
+        call update_ionization()
+     end if
 
-  ! reduce results
-  write(*,*) "reducing"
-  call my_reduce()
+     ! send arrays to all nodes
+     call MPI_BARRIER( MPI_COMM_WORLD, ierr )
+     call my_bcast()
+  
+     !
+     if (taskid == 0) then
+        write(itername,'(A,I0.2)') "iter_", ni
+        call write_results(outfile, itername, all_views)
+        call write_ionization(outfile, itername)
+     end if
+
+  end do
 
   !
-  if (taskid == 0) then
-     call scale_results()
-  end if
+  ! do final iteration
+  !
+  
+  write(*,'(A)') ""
+  write(*,'(A)') "final iteration"
+  
+  !
+  all_views = .true.
+  call sim_particles()
+  
+  !
   call MPI_BARRIER( MPI_COMM_WORLD, ierr )
+  call my_reduce()
   
-  write(*,*) "returned before"
-  
+  !
   if (taskid == 0) then
-     call write_results(outfile, 'final')
+     call scale_results(all_views)
+  end if
+  
+  !
+  if (taskid == 0) then
+     call write_results(outfile, 'final', all_views)
      call write_ionization(outfile, 'final')
   endif
-  ! write out results
-!!$  if (taskid == 0) then
-     !call write_results('restart.txt')
-     !call write_ionization('restart.txt')
-    
-!!$     call write_ionization(outfile, 'final')
-  write(*,*) "returned after"
-!!$  endif
-
-
-  call MPI_BARRIER( MPI_COMM_WORLD, ierr )
-
-  call MPI_FINALIZE(ierr)
+  
+  !
   write(*,*) "all done"
+  call MPI_FINALIZE(ierr)
 
 contains
 
@@ -417,7 +447,7 @@ contains
              endif
 
              !
-             call increment_sums(x,v,r,xs,rs)
+             call increment_sums(x,v,r,xs,rs, all_views)
 
           enddo
 
@@ -445,7 +475,7 @@ contains
        enddo
 
        ! update weighted sums
-       call add_sums_to_results(w_vdf(i))
+       call add_sums_to_results(w_vdf(i), all_views)
        n_escape = n_escape + real(sum_escape, dp)*w_vdf(i)
        n_return = n_return + real(sum_return, dp)*w_vdf(i)
        n_check  = n_check  +  real(sum_check, dp)*w_vdf(i)

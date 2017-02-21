@@ -12,20 +12,29 @@ program xpmc
   implicit none
 
   
-  integer :: i
-  integer :: nstep_vdf
+  integer :: i, ni
+  logical :: all_views
+  character(len=7) itername
+  
+  integer :: nstep_vdf, niters
   real(dp) :: x_vdf(20), r_vdf(20), w_vdf(20)
   character(len=128) :: infile, outfile
-  NAMELIST /run_inputs/ N_particles, dt, F_ion, x_vdf, infile, outfile
+  NAMELIST /run_inputs/ N_particles, dt, niters, F_ion, x_vdf, infile, outfile
 
-  
-  write(*,*) ""
-  write(*,*) "init"
 
+  !
   ! load from 'inputs.txt'
+  !
+  
+  write(*,'(A)') ""
+  write(*,'(A)') "read inputs.txt"
+
+  ! defaults
   x_vdf(:) = -1.0_dp
   infile = "tommi"
   outfile = "restart.h5"
+  niters = 1
+  
   open(unit=8, file="inputs.txt", status='OLD', recl=80, delim='APOSTROPHE')
   read(unit=8, nml=run_inputs)
   close(unit=8)
@@ -44,48 +53,63 @@ program xpmc
 
 
   !
-  call init_hdf_file(outfile)
   call init_alea(0)
   call init_regnum()
+  
+  call print_stuff_init()
   !call init_ionization()
 
+  ! init solution and forces
   call read_results(infile)
-
   call update_ionization()
 
   !
-  !call write_results('restart.txt')
+  !
   call init_hdf_file(outfile)
-  call write_results(outfile, 'init')
+  all_views = .false.
+  call write_results(outfile, 'init', all_views)
 
 
-  write(*,*) ""
-  write(*,*) "sim-ing"
+  ! do intermediate iterations
+  all_views = .false.
+  do ni = 1, niters
+
+     write(*,'(A,I0,A)') "doing iteration ", ni, ":"
+     
+     !
+     call sim_particles()
+     
+     !
+     call scale_results(all_views)
+     call update_ionization()
+     
+     !
+     write(itername,'(A,I0.2)') "iter_", ni
+     call write_results(outfile, itername, all_views)
+     call write_ionization(outfile, itername)
+     
+  end do
+  
+  !
+  ! do final iteration
+  !
+  
+  write(*,'(A)') ""
+  write(*,'(A)') "final iteration"
+  
+  !
+  all_views = .true.
   call sim_particles()
   
-  write(*,*) ""
-  write(*,*) "fixing"
-  call scale_results()
-
-
-  call write_results(outfile, 'final')
+  !
+  call scale_results(all_views)
+  
+  !
+  call write_results(outfile, 'final', all_views)
   call write_ionization(outfile, 'final')
   
-  !call write_results('restart.txt')
-
-
-
-
-
-!!$
-!!$  call read_results()
-!!$
-!!$  call update_ionization()
-
+  !
   stop
-
-
-
 
 contains
 
@@ -138,6 +162,8 @@ contains
     character(len=*), intent(in) :: filename
     integer(HID_T) :: file_id
 
+    write(*,'(A)') "initializing hdf file: " // trim(filename)
+    
     !
     call hdf_open_file(file_id, trim(filename), STATUS='REPLACE')
 
@@ -228,7 +254,7 @@ contains
 
              !
              if (is_ionized(x, r, rs)) then
-                sum_ionize = sum_ionize+1
+                sum_ionize = sum_ionize + 1
                 exit
              endif
 
@@ -258,7 +284,7 @@ contains
              endif
 
              !
-             call increment_sums(x,v,r,xs,rs)
+             call increment_sums(x,v,r,xs,rs, all_views)
 
           enddo
 
@@ -286,7 +312,7 @@ contains
        enddo
 
        ! update weighted sums
-       call add_sums_to_results(w_vdf(i))
+       call add_sums_to_results(w_vdf(i), all_views)
        n_escape = n_escape + real(sum_escape, dp)*w_vdf(i)
        n_return = n_return + real(sum_return, dp)*w_vdf(i)
        n_check  = n_check  +  real(sum_check, dp)*w_vdf(i)
