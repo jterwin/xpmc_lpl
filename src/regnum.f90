@@ -471,7 +471,7 @@ contains
           call interp(tommisol%r, tommisol%T, R0/R_planet, ts)
           vts = sqrt(rkb*Ts/amu)
           colnv_tab(:,ii) = colnv_tab(:,ii) + (0.5*ns*ds/sqrt(2.0_dp*pi)/vts)*exp(-0.5_dp*(vc(:)/vts)**2)
-          colnv_tab(:,ii) = colnv_tab(:,ii)*staryz_delv
+          !colnv_tab(:,ii) = colnv_tab(:,ii)*staryz_delv
 
           !write(*,'(2I5,4ES12.3)') ii, nstep, r_tab(ii), s_top, coln_tab(ii), sum(colnv_tab(:,ii))
        end do
@@ -591,7 +591,7 @@ contains
        write(*,'(5x,A)') "staryz_coln, staryz_colnv"
        
        staryz_coln(:,:)    = staryz_coln(:,:) * (W/staryz_dely/staryz_delz)
-       staryz_colnv(:,:,:) = staryz_colnv(:,:,:) * (W/staryz_dely/staryz_delz)
+       staryz_colnv(:,:,:) = staryz_colnv(:,:,:) * (W/staryz_dely/staryz_delz/staryz_delv)
 
        MMY1 = floor(-(r0+staryz_ymin)/staryz_dely)
        MMY2 = floor( (r0-staryz_ymin)/staryz_dely)

@@ -12,7 +12,7 @@ from scipy.interpolate import interp1d
 lam0 = 1215.67e-10
 c = constants.value('speed of light in vacuum')
 sigma_0 = 5.901e-18 #m^2
-
+sigma_v0 = 1.343e-13
 
     
 def plot_nxy(filename, groupname, save_figures=False):
@@ -46,7 +46,7 @@ def plot_nxy(filename, groupname, save_figures=False):
     y = rmesh*np.sin(pmesh)
     
     fig, ax = plt.subplots()
-    val_masked = np.ma.masked_where(den < 1.0e10, den)
+    val_masked = np.ma.masked_where(den < 1.0e4, den)
     pc = ax.pcolormesh(x, y, val_masked,
                            norm=LogNorm(vmin=1.0e4, vmax=den.max(), clip=True),
                            cmap='Blues')
@@ -161,7 +161,7 @@ def plot_plxyz_coln(filename, groupname, save_figures=False):
     pc = ax.pcolormesh(x, y, colnxy, norm=LogNorm() )
 
     #pc.cmap.set_over('k')
-    ax.add_patch(patches.Circle((0,0), 1, facecolor='k'))
+    ax.add_patch(patches.Circle((0,0), 1, facecolor='gray'))
     fig.colorbar(pc, ax=ax, extend='min')
 
     t = np.linspace(0, 2*np.pi)
@@ -181,7 +181,7 @@ def plot_plxyz_coln(filename, groupname, save_figures=False):
     # column density in yz plane (plotted with sun)
     fig, ax = plt.subplots()
     pc = ax.pcolormesh(y, z, colnyz, norm=LogNorm(vmin = 1e18) )
-    ax.add_patch(patches.Circle((0,0), 1, facecolor='k'))
+    ax.add_patch(patches.Circle((0,0), 1, facecolor='gray'))
     fig.colorbar(pc, ax=ax, extend='min')
 
     t = np.linspace(0, 2*np.pi)
@@ -200,7 +200,7 @@ def plot_plxyz_coln(filename, groupname, save_figures=False):
     # column density in xz plane (plotted with sun)
     fig, ax = plt.subplots()
     pc = ax.pcolormesh(x, z, colnxz, norm=LogNorm(vmin = 1e18) )
-    ax.add_patch(patches.Circle((0,0), 1, facecolor='k'))
+    ax.add_patch(patches.Circle((0,0), 1, facecolor='gray'))
     fig.colorbar(pc, ax=ax, extend='min')
     ax.set_xlim(-20,20)
     ax.set_ylim(-20,20)
@@ -242,7 +242,7 @@ def plot_staryz_coln(filename, groupname, save_figures=False):
     # column density in yz plane (plotted with sun)
     fig, ax = plt.subplots()
     pc = ax.pcolormesh(y, z, coln, norm=LogNorm(vmin = 1e18) )
-    ax.add_patch(patches.Circle((0,0), 1, facecolor='k'))
+    ax.add_patch(patches.Circle((0,0), 1, facecolor='gray'))
     fig.colorbar(pc, ax=ax, extend='min')
 
     t = np.linspace(0, 2*np.pi)
@@ -305,12 +305,17 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
         colnv = g['staryz/colnv'][:,:,:]  #z,y,v
 
 
-    nv = len(v) - 1 
+    nv = len(v) - 1
+    
     lam = lam0/(1.0+v/c)
-    flux = read_flux(lam)
     dlam = lam[:-1]-lam[1:]
     lamc = 0.5*(lam[:-1]+lam[1:])
+    
+    flux = read_flux(lam)
+    dlam = lam[:-1]-lam[1:]
     fluxc = 0.5*(flux[:-1]+flux[1:])*dlam
+
+    #colnv = colnv/(v[1]-v[0])  # temporary fix
 
     #print(lam/1e-10)
     #print(dlam/1e-10)
@@ -362,7 +367,7 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
     fig, ax = plt.subplots()
 
     #pc = ax.pcolormesh(y, z, -np.log(np.sum(np.exp(-sigma_0*colnv),axis=2)/nv), norm=Normalize(vmax=1) )
-    pc = ax.pcolormesh(y, z, -np.log(np.tensordot(np.exp(-sigma_0*colnv), fluxc, axes=1)/np.sum(fluxc)), norm=Normalize(vmax=1) )
+    pc = ax.pcolormesh(y, z, -np.log(np.tensordot(np.exp(-sigma_v0*colnv), fluxc, axes=1)/np.sum(fluxc)), norm=Normalize(vmax=1) )
 
     fig.colorbar(pc, ax=ax, extend='max')
 

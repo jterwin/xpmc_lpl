@@ -19,6 +19,7 @@ m_e = constants.value('electron mass')
 c = constants.value('speed of light in vacuum')
 k_b = constants.value('Boltzmann constant')
 m_H = 1.00794*constants.value('atomic mass constant')
+h = constants.value('Planck constant')
 
 print('\n')
 print('e = {:.3e} C'.format(e))
@@ -27,15 +28,28 @@ print('m_e = {:.3e} kg'.format(m_e))
 print('c = {:.3e} m s^-1'.format(c))
 
 lam0 = 1215.67e-10
+nu0 = c/lam0
+print(lam0, nu0)
+
 f0 = 4.164e-1
 A0 = 6.265e8
-Tr = 10000.
+Tr = 12500.
 
-dlam_D = np.sqrt(2*k_b*Tr/m_H)*lam0/c
+
+dv_D = np.sqrt(2*k_b*Tr/m_H)
+dnu_D = dv_D*nu0/c
+dlam_D = dv_D*lam0/c
+print(dv_D, dnu_D, dlam_D)
+print("dlam_D = {:.3e} m ".format(dlam_D))
+
 sigma_0 = (e**2*lam0**2)/(4*eps_0*m_e*c**2)*f0/(np.sqrt(pi)*dlam_D)
 
-print("dlam_D = {:.3e} m ".format(dlam_D))
+
+
+print(e**2*f0/(4*eps_0*m_e*c), e**2*f0/(4*eps_0*m_e*c)*lam0, e**2*f0*lam0**2/(4*eps_0*m_e*c**2)/(np.sqrt(pi)*dlam_D))
 print("sigma_0 = {:.3e} m^2".format(sigma_0))
+
+print("stimulate emmission correction: ", 1-np.exp(-h*nu0/k_b/Tr))
 
 # lorentz broadening parameter
 gamma = A0/(4*pi)
