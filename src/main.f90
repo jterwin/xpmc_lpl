@@ -162,21 +162,32 @@ contains
     character(len=*), intent(in) :: filename
     integer(HID_T) :: file_id
 
+    character(len=8) :: date
+    character(len=10) :: time
+    
     write(*,'(A)') "initializing hdf file: " // trim(filename)
     
     !
     call hdf_open_file(file_id, trim(filename), STATUS='REPLACE')
 
     ! write parameters
-    call hdf_write_attribute(file_id, "", "N_particles", N_particles)
-    call hdf_write_attribute(file_id, "", "dt", dt)
-    call hdf_write_attribute(file_id, "", "F_ion", F_ion)
+
+    call date_and_time(DATE=date, TIME=time)
+    call hdf_write_attribute(file_id, "", "date", date)
+    call hdf_write_attribute(file_id, "", "start time", time)
+#if defined(GITVERSION)
+    call hdf_write_attribute(file_id, "", "Code Version", GITVERSION)
+#endif
     
-    call hdf_write_attribute(file_id, "", "R_planet", R_planet)
-    call hdf_write_attribute(file_id, "", "R_star", R_star)
-    call hdf_write_attribute(file_id, "", "R_orbit", R_orbit)
-    call hdf_write_attribute(file_id, "", "w_orbit", w_orbit)
-    call hdf_write_attribute(file_id, "", "vt0", vt0)
+!!$    call hdf_write_attribute(file_id, "", "N_particles", N_particles)
+!!$    call hdf_write_attribute(file_id, "", "dt", dt)
+!!$    call hdf_write_attribute(file_id, "", "F_ion", F_ion)
+!!$    
+!!$    call hdf_write_attribute(file_id, "", "R_planet", R_planet)
+!!$    call hdf_write_attribute(file_id, "", "R_star", R_star)
+!!$    call hdf_write_attribute(file_id, "", "R_orbit", R_orbit)
+!!$    call hdf_write_attribute(file_id, "", "w_orbit", w_orbit)
+!!$    call hdf_write_attribute(file_id, "", "vt0", vt0)
 
     !
     call hdf_close_file(file_id)

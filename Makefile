@@ -26,6 +26,7 @@ ifeq (gnu,$(findstring gnu,$(MAKECMDGOALS)))
   #gnu mpi_gnu: FFLAGS = -O3 -Wall -Wextra -Wimplicit-interface -fcheck=all -fbacktrace -ffpe-trap=zero,overflow,underflow,denormal  -std=f2008
 
   FFLAGS += -J$(SRCDIR)
+  FFLAGS += -cpp
 endif
 
 # intel flags
@@ -37,10 +38,16 @@ ifeq (intel,$(findstring intel,$(MAKECMDGOALS)))
   #intel: FLAGS = -Ofast
 
   FFLAGS += -module $(SRCDIR)
+  FFLAGS += fcpp
 endif
 
-FFLAGS += -cpp
+#FFLAGS += -cpp
 #FFLAGS += -DONE_BODY
+
+# GIT tag usage
+# >>> git tag -a v1.4 -m "my version 1.4"
+GIT_VERSION := $(shell git describe --abbrev=4 --dirty --always --tags)
+FFLAGS += -DGITVERSION=\"$(GIT_VERSION)\"
 
 
 # add hdf5 support
@@ -68,14 +75,6 @@ MAINO = main.o
 ifeq (mpi,$(findstring mpi,$(MAKECMDGOALS)))
   FC = mpif90
   MAINO = mpi_main.o
-
-  #FFLAGS += -DHDF_MPI
-
-#  FC = gfortran
-#  FFLAGS +=  -Wl,-flat_namespace # -Wl,-commons,use_dylibs
-#  LDINC += -I/opt/local/include/openmpi-gcc49 -I/opt/local/lib/openmpi-gcc49
-#  LDFLAGS += -L/opt/local/lib/openmpi-gcc49
-#  LDLIBS += -lmpi_usempif08 -lmpi_usempi_ignore_tkr -lmpi_mpifh -lmpi
 endif
 
 

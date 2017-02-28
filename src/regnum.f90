@@ -839,6 +839,8 @@ contains
   subroutine write_results_hdf(filename, groupname, all_views)
 
     use hdf5_utils
+    use params, only: N_particles, dt, F_ion, w_orbit
+
 
     character(len=*), intent(in) :: filename              !< the filename
     character(len=*), intent(in) :: groupname   !< the subgroup name
@@ -867,8 +869,7 @@ contains
 
     ! open group
     if (len_trim(groupname) > 0) then
-       call hdf_exists(file_id, groupname, link_exists)
-       if (link_exists) then
+       if (hdf_exists(file_id, groupname)) then
           call hdf_open_group(file_id, groupname, group_id)
        else
           call hdf_create_group(file_id, groupname)
@@ -879,7 +880,16 @@ contains
        loc_id = file_id   ! otherwise write to file root
     end if
 
-
+    ! write parameters
+    call hdf_write_attribute(loc_id, "", "N_particles", N_particles)
+    call hdf_write_attribute(loc_id, "", "dt", dt)
+    call hdf_write_attribute(loc_id, "", "F_ion", F_ion)
+    
+    call hdf_write_attribute(loc_id, "", "R_planet", R_planet)
+    call hdf_write_attribute(loc_id, "", "R_star", R_star)
+    call hdf_write_attribute(loc_id, "", "R_orbit", R_orbit)
+    call hdf_write_attribute(loc_id, "", "w_orbit", w_orbit)
+    call hdf_write_attribute(loc_id, "", "vt0", vt0)
 
     !
     ! write out plrtp group

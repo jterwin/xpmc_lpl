@@ -419,8 +419,7 @@ contains
 
     ! open group
     if (len_trim(groupname) > 0) then
-       call hdf_exists(file_id, groupname, link_exists)
-       if (link_exists) then
+       if (hdf_exists(file_id, groupname)) then
           call hdf_open_group(file_id, groupname, group_id)
        else
           call hdf_create_group(file_id, groupname)

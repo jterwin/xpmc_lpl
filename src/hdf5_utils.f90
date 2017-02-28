@@ -33,9 +33,9 @@ module HDF5_utils
 
   private
   public :: HID_T
+  public :: hdf_set_print_messages, hdf_exists
   public :: hdf_open_file, hdf_close_file
   public :: hdf_create_group, hdf_open_group, hdf_close_group
-  public :: hdf_exists
   public :: hdf_get_rank, hdf_get_dims
   public :: hdf_write_dataset, hdf_read_dataset
   public :: hdf_write_attribute, hdf_read_attribute
@@ -144,6 +144,82 @@ module HDF5_utils
   logical :: hdf_print_messages = .false.
   
 contains
+
+  !>  \brief Sets the value of hdf_print_messages
+  !>
+  !>  By default, hdf_print_messages = .false. By setting it
+  !>  to .true., some messages are printed detailing what hdf_utils
+  !>  is doing.
+  subroutine hdf_set_print_messages(val_print_messages)
+
+    logical, intent(in) :: val_print_messages  !<  new value for hdf_print_messages
+
+    hdf_print_messages = val_print_messages
+
+  end subroutine hdf_set_print_messages
+  
+  
+  !>  \brief Check if location exists.
+  !>
+  !>  Also checks is intemediate paths exists in a safe way.
+  function hdf_exists(loc_id, obj_name) result(exists)
+
+    integer(HID_T), intent(in) :: loc_id       !< local id
+    character(len=*), intent(in) :: obj_name   !< relative path to object
+    
+    logical :: exists  !< .TRUE. if everything exists, .FALSE. otherwise
+    
+    integer :: hdferror, pos, cpos, str_len
+    
+    if (hdf_print_messages) then
+       write(*,'(A,A)') "->hdf_exists: " // obj_name
+    end if
+    
+    ! check intermediate paths (subgroups)
+    str_len = len_trim(obj_name)
+    cpos = 0
+    do
+       !start = cpos + 1
+       !write(*,*) start, str_len, obj_name(start:str_len)
+       
+       pos = index(obj_name(cpos+1:str_len), "/")
+
+       ! no subgroup found
+       if (pos == 0) exit
+
+       ! check subgroup
+       cpos = cpos + pos
+       call h5lexists_f(loc_id, obj_name(1:cpos-1), exists, hdferror)
+       !write(*,*) obj_name(1:cpos-1), exists
+
+       ! return if intermediate path fails
+       if (exists .eqv. .false.) then
+          if (hdf_print_messages) then
+             write(*,'(A,A,A)') "--->hdf_exists: subpath '", obj_name(1:cpos-1), "' does not exist, return false"
+          end if
+          exists = .false.
+          return
+       end if
+       
+    end do
+
+    ! check object (unless obj_name ended with "/"
+    if (cpos /= str_len) then
+       call h5lexists_f(loc_id, obj_name, exists, hdferror)
+       !write(*,*) obj_name, exists
+       if (exists .eqv. .false.) then
+          if (hdf_print_messages) then
+             write(*,'(A,A,A)') "--->hdf_exists: object '", obj_name, "' does not exist, return false"
+          end if
+          exists = .false.
+          return
+       end if
+    end if
+
+    exists = .true.
+    return
+
+  end function hdf_exists
 
   
   !>  \brief Opens file and return identifier
@@ -258,13 +334,22 @@ contains
     integer(HID_T), intent(out) :: group_id      !< id for the group
     
     integer :: hdferror
-
-    if (hdf_print_messages) then
-       write(*,'(A)') "->hdf_open_group: " // trim(group_name)
-    end if
     
-    call h5gopen_f(loc_id, group_name, group_id, hdferror)
-    !write(*,'(A20,I0)') "h5gcreate: ", hdferror
+    if (hdf_print_messages) then
+       write(*,'(A,A,A)') "->hdf_open_group: '" // trim(group_name) // "'"
+    end if
+       
+    if (hdf_exists(loc_id, group_name)) then
+       if (hdf_print_messages) then
+          write(*,'(A,A,A)') "->hdf_open_group: opening group '" // trim(group_name) // "'"
+       end if
+       call h5gopen_f(loc_id, group_name, group_id, hdferror)
+    else
+       if (hdf_print_messages) then
+          write(*,'(A,A,A)') "->hdf_open_group: group '" // trim(group_name) // "' does not exist, return with error"
+       end if
+       hdferror = -1
+    end if
     
   end subroutine hdf_open_group
 
@@ -284,61 +369,6 @@ contains
     !write(*,'(A20,I0)') "h5gclose: ", hdferror
     
   end subroutine hdf_close_group
-
-
-  !>  \brief Check if location exists.
-  !>
-  !>  Also checks is intemediate paths exists
-  subroutine hdf_exists(loc_id, obj_name, exists)
-
-    integer(HID_T), intent(in) :: loc_id       !< local id
-    character(len=*), intent(in) :: obj_name   !< relative path to object
-    logical, intent(out) :: exists             !< .TRUE. if everything exists, .FALSE. otherwise
-    
-    integer :: hdferror, pos, cpos, str_len
-    
-    if (hdf_print_messages) then
-       write(*,'(A)') "->hdf_exists: " // obj_name
-    end if
-    
-    ! check intermediate paths (subgroups)
-    str_len = len_trim(obj_name)
-    cpos = 0
-    do
-       !start = cpos + 1
-       !write(*,*) start, str_len, obj_name(start:str_len)
-       
-       pos = index(obj_name(cpos+1:str_len), "/")
-
-       ! no subgroup found
-       if (pos == 0) exit
-
-       ! check subgroup
-       cpos = cpos + pos
-       call h5lexists_f(loc_id, obj_name(1:cpos-1), exists, hdferror)
-       !write(*,*) obj_name(1:cpos-1), exists
-
-       ! return if intermediate path fails
-       if (exists .eqv. .false.) then
-          !write(*,'(A,A,A)') " subpath '", obj_name(1:cpos-1), "' does not exist, return false"
-          return
-       end if
-       
-    end do
-
-    ! check object (unless obj_name ended with "/"
-    if (cpos /= str_len) then
-       call h5lexists_f(loc_id, obj_name, exists, hdferror)
-       !write(*,*) obj_name, exists
-       if (exists .eqv. .false.) then
-          !write(*,'(A,A,A)') " object '", obj_name, "' does not exist, return false"
-          return
-       end if
-    end if
-
-    return
-
-  end subroutine hdf_exists
 
 
   !>  \brief Get the rank of a dataset

@@ -31,12 +31,13 @@ def plot_trans_coln(filename, groupname, sigma=2.0e-23, save_figures=False):
     print("compute and plot transit depths")
 
     with h5py.File(filename, 'r') as f:
-        R_planet = f.attrs['R_planet']
-        R_star = f.attrs['R_star']
-        R_orbit = f.attrs['R_orbit']
-        w_orbit = f.attrs['w_orbit']
 
         g = f[groupname]
+        
+        R_planet = g.attrs['R_planet']
+        R_star = g.attrs['R_star']
+        R_orbit = g.attrs['R_orbit']
+        w_orbit = g.attrs['w_orbit']
         
         y = g['startran/y']/R_planet
         z = g['startran/z']/R_planet
@@ -106,7 +107,7 @@ def plot_trans_coln(filename, groupname, sigma=2.0e-23, save_figures=False):
         plt.savefig('images/trans_vs_time.png')
 
 
-def plot_trans_coln(filename, groupname, sigma=2.0e-23, save_figures=False):
+def plot_trans_colnv(filename, groupname, sigma=2.0e-23, save_figures=False):
     """ Plots the transit depths using ``startran/colnyz``
 
     The intensity along different points in the star is computed as:
@@ -125,12 +126,13 @@ def plot_trans_coln(filename, groupname, sigma=2.0e-23, save_figures=False):
     print("compute and plot transit depths")
 
     with h5py.File(filename, 'r') as f:
-        R_planet = f.attrs['R_planet']
-        R_star = f.attrs['R_star']
-        R_orbit = f.attrs['R_orbit']
-        w_orbit = f.attrs['w_orbit']
 
         g = f[groupname]
+        
+        R_planet = g.attrs['R_planet']
+        R_star = g.attrs['R_star']
+        R_orbit = g.attrs['R_orbit']
+        w_orbit = g.attrs['w_orbit']
         
         y = g['startran/y']/R_planet
         z = g['startran/z']/R_planet
@@ -218,11 +220,12 @@ def plot_trans_anim_coln(filename, groupname, sigma=2.0e-23, save_figures=False)
     print("startran: column densities in yz plane")
 
     with h5py.File(filename, 'r') as f:
-        R_planet = f.attrs['R_planet']
-        R_star = f.attrs['R_star']
-        R_orbit = f.attrs['R_orbit']
 
         g = f[groupname]
+        
+        R_planet = g.attrs['R_planet']
+        R_star = g.attrs['R_star']
+        R_orbit = g.attrs['R_orbit']
         
         y = g['startran/y']/R_planet
         z = g['startran/z']/R_planet

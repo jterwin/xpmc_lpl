@@ -15,7 +15,7 @@ sigma_0 = 5.901e-18 #m^2
 sigma_v0 = 1.343e-13
 
     
-def plot_nxy(filename, groupname, save_figures=False):
+def plot_plrtp_nxy(filename, groupname, save_figures=False):
     """ Plots the number density in the xy plane.
 
     Contour plot of ``plrtp/n`` vs ``plrtp/r`` and ``plrtp/phi``
@@ -30,9 +30,10 @@ def plot_nxy(filename, groupname, save_figures=False):
     print("plrtp: number density in xy planes")
 
     with h5py.File(filename, 'r') as f:
-        R_planet = f.attrs['R_planet']
 
         g = f[groupname]
+        
+        R_planet = g.attrs['R_planet']
         
         r = g['plrtp/r'][:]/R_planet
         phi = g['plrtp/phi'][:]-np.pi
@@ -76,9 +77,10 @@ def plot_ionization(filename, groupname, save_figures=False):
     print("photo_ion: ionization rates in xy planes")
 
     with h5py.File(filename, 'r') as f:
-        R_planet = f.attrs['R_planet']
 
         g = f[groupname]
+        
+        R_planet = g.attrs['R_planet']
         
         r = g['plrtp/r'][:]/R_planet
         phi = g['plrtp/phi'][:]-np.pi
@@ -137,11 +139,12 @@ def plot_plxyz_coln(filename, groupname, save_figures=False):
     print("plxyz: column densities in xy, yz, and xz planes")
     
     with h5py.File(filename, 'r') as f:
-        R_planet = f.attrs['R_planet']
-        R_star = f.attrs['R_star']
-        R_orbit = f.attrs['R_orbit']
 
         g = f[groupname]
+        
+        R_planet = g.attrs['R_planet']
+        R_star = g.attrs['R_star']
+        R_orbit = g.attrs['R_orbit']
         
         x = g['plxyz/x']/R_planet
         y = g['plxyz/y']/R_planet
@@ -227,11 +230,12 @@ def plot_staryz_coln(filename, groupname, save_figures=False):
     print("staryz: column densities in yz plane")
     
     with h5py.File(filename, 'r') as f:
-        R_planet = f.attrs['R_planet']
-        R_star = f.attrs['R_star']
-        R_orbit = f.attrs['R_orbit']
 
         g = f[groupname]
+
+        R_planet = g.attrs['R_planet']
+        R_star = g.attrs['R_star']
+        R_orbit = g.attrs['R_orbit']
         
         y = g['staryz/y']/R_planet
         z = g['staryz/z']/R_planet
@@ -291,11 +295,12 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
     print("staryz: velocity column densities in yz plane")
     
     with h5py.File(filename, 'r') as f:
-        R_planet = f.attrs['R_planet']
-        R_star = f.attrs['R_star']
-        R_orbit = f.attrs['R_orbit']
 
         g = f[groupname]
+        
+        R_planet = g.attrs['R_planet']
+        R_star = g.attrs['R_star']
+        R_orbit = g.attrs['R_orbit']
         
         y = g['staryz/y']/R_planet
         z = g['staryz/z']/R_planet
@@ -315,7 +320,6 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
     dlam = lam[:-1]-lam[1:]
     fluxc = 0.5*(flux[:-1]+flux[1:])*dlam
 
-    #colnv = colnv/(v[1]-v[0])  # temporary fix
 
     #print(lam/1e-10)
     #print(dlam/1e-10)
@@ -324,45 +328,40 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
     #print(fluxc)
 
     
-    if False:
+    if True:
     # column density in yz plane (plotted with sun)
         fig, ax = plt.subplots()
-
-        #val = np.zeros(coln.shape)
-        #for iy in range(len(y)-1):
-        #    for iz in range(len(z)-1):
-        #        if (coln[iz,iy] > 0.0):
-        #            val[iz,iy] = np.sum(colnv[iz,iy,:])/coln[iz,iy]
-        #pc = ax.pcolormesh(y, z, val)
-
-        pc = ax.pcolormesh(y, z, np.sum(colnv,axis=2), norm=LogNorm() )
-        #pc = ax.pcolormesh(y, z, sigma_0*np.tensordot(colnv, fluxc, axes=1) )
-
-        fig.colorbar(pc, ax=ax)
+        
+        #pc = ax.pcolormesh(y, z, np.sum(colnv,axis=2)*(v[1]-v[0])/coln )
+        pc = ax.pcolormesh(y, z, np.sum(colnv,axis=2), norm=LogNorm(vmin = 1e18) )
+        ax.add_patch(patches.Circle((0,0), 1, facecolor='gray'))
+        fig.colorbar(pc, ax=ax, extend='min')
 
         t = np.linspace(0, 2*np.pi)
         L = R_star/R_planet
         ax.plot(L*np.cos(t), L*np.sin(t), 'k:')
-        ax.add_patch(patches.Circle((0,0), 1, facecolor='k'))
 
         ax.set_title('Column in the yz plane')
 
-    
-    # plot colnv(nz,:,:)
-    nzt = int( len(z)/2)
-    #print("nzt = ", nzt)
-    
-    fig, ax = plt.subplots()
-    pc = ax.pcolormesh(y, v/1e3, colnv[nzt,:,:].T, norm=LogNorm())
-    fig.colorbar(pc, ax=ax)
-
-    ax.add_patch(patches.Rectangle((-1,v[0]/1e3), 2, (v[-1]-v[0])/1e3, color='gray'))
-
-    ax.set_ylabel('$v$ (km s$^{-1}$)')
-    ax.set_xlabel('$y$/$R_p$')
-    ax.set_title('colnv, $z=0$')
-
+    if True:
+        # plot colnv(nz,:,:)
+        nzt = int( len(z)/2)
+        #print("nzt = ", nzt)
         
+        fig, ax = plt.subplots()
+        pc = ax.pcolormesh(y, v/1e3, colnv[nzt,:,:].T, norm=LogNorm())
+        fig.colorbar(pc, ax=ax)
+        
+        ax.add_patch(patches.Rectangle((-1,v[0]/1e3), 2, (v[-1]-v[0])/1e3, color='gray'))
+        
+        ax.set_ylabel('$v$ (km s$^{-1}$)')
+        ax.set_xlabel('$y$/$R_p$')
+        ax.set_title('colnv, $z=0$')
+
+        if save_figures:
+            print('saving images/staryz_colnv_example.png')
+            fig.savefig('images/staryz_colnv_example.png')
+            
     # average tau in yz plane (plotted with sun)
     fig, ax = plt.subplots()
 
@@ -379,8 +378,8 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
     ax.set_title('Tau in the yz plane')
     
     if save_figures:
-        print('saving images/staryz_colnv.png')
-        fig.savefig('images/staryz_colnv.png')
+        print('saving images/staryz_colnv_tau.png')
+        fig.savefig('images/staryz_colnv_tau.png')
 
 
 def plot_startran_coln(filename, groupname, save_figures=False):
@@ -400,11 +399,12 @@ def plot_startran_coln(filename, groupname, save_figures=False):
     print("startran: column densities in yz plane")
     
     with h5py.File(filename, 'r') as f:
-        R_planet = f.attrs['R_planet']
-        R_star = f.attrs['R_star']
-        R_orbit = f.attrs['R_orbit']
 
         g = f[groupname]
+        
+        R_planet = g.attrs['R_planet']
+        R_star = g.attrs['R_star']
+        R_orbit = g.attrs['R_orbit']
         
         y = g['startran/y']/R_planet
         z = g['startran/z']/R_planet
@@ -496,7 +496,7 @@ if __name__ == "__main__":
 
     # call plotting routines
     if ('plrtp_nxy' in plot_list):
-        plot_nxy(filename, groupname, save_figures=args.savefigs)
+        plot_plrtp_nxy(filename, groupname, save_figures=args.savefigs)
     
     if ('ionization' in plot_list):
         plot_ionization(filename, groupname, save_figures=args.savefigs)
