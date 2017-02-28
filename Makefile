@@ -26,7 +26,7 @@ ifeq (gnu,$(findstring gnu,$(MAKECMDGOALS)))
   #gnu mpi_gnu: FFLAGS = -O3 -Wall -Wextra -Wimplicit-interface -fcheck=all -fbacktrace -ffpe-trap=zero,overflow,underflow,denormal  -std=f2008
 
   FFLAGS += -J$(SRCDIR)
-  FFLAGS += -cpp
+
 endif
 
 # intel flags
@@ -38,10 +38,10 @@ ifeq (intel,$(findstring intel,$(MAKECMDGOALS)))
   #intel: FLAGS = -Ofast
 
   FFLAGS += -module $(SRCDIR)
-  FFLAGS += fcpp
+
 endif
 
-#FFLAGS += -cpp
+FFLAGS += -cpp
 #FFLAGS += -DONE_BODY
 
 # GIT tag usage
