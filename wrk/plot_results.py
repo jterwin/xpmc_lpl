@@ -10,10 +10,75 @@ from scipy import constants
 from scipy.interpolate import interp1d
     
 lam0 = 1215.67e-10
-c = constants.value('speed of light in vacuum')
-sigma_0 = 5.901e-18 #m^2
-sigma_v0 = 1.343e-13
+c = constants.speed_of_light
+sigma_0 = 5.901e-18     # m^2
+sigma_v0 = 1.343e-13    # m^3 s^-1
 
+#sigma_v0 = sigma_0
+dv_D = 14360.5
+sigma_v0 = sigma_v0/(np.sqrt(np.pi)*dv_D)
+
+
+
+def read_flux(lam_new):
+    """reads in uv flux, and interpolates it to the velocities
+
+    Args:
+       lam_new: wavelengths (units = m)
+    """
+    
+    # read in file
+    lamin1, lamin2, fluxin_int = np.loadtxt('../data/solar_uv.dat', unpack=True)
+
+    # scale from flux integrated bins to flux
+    laminc = 0.5*(lamin1+lamin2)
+    fluxin = fluxin_int/(lamin2-lamin1)
+
+    # interpolate to lam_new
+    f = interp1d(laminc, fluxin, kind='cubic')
+    flux_new = f(lam_new/1e-9)
+    return flux_new
+
+def compute_IstardA(y, z, ypos, zpos, R_star, method='center'):
+    """ Computes Istar(y,z) dA
+
+    Args:
+       y, z: grid boundary edges (scaled to R_planet).
+       ypos, zpos: planet positions (scaled to R_planet)
+       R_star: the radius of the star (scaled to R_planet)
+       method: 
+          'center': check just the center of each grid (only 0 or 1, 0.1 sec)
+          'subgrid': check on a subgrid (6.8 sec)
+    
+    """
+    dA = np.zeros((len(z)-1,len(y)-1))
+
+    if (method == 'center'):
+        for iy in range(len(y)-1):
+            for iz in range(len(z)-1):
+                if ( ((y[iy]+y[iy+1])**2 + (z[iz]+z[iz+1])**2 < 4*R_star**2) &
+                        ((y[iy]+y[iy+1]-2*ypos)**2 + (z[iz]+z[iz+1]-2*zpos)**2 > 4.0) ):
+                    dA[iz,iy] = 1.0
+
+    if (method == 'subgrid'):
+        nsuby = 10
+        nsubz = 10
+        dy = (y[1]-y[0])/nsuby
+        dz = (z[1]-z[0])/nsubz
+        for iy in range(len(y)-1):
+            for iz in range(len(z)-1):
+                ylin = [y[iy] + (iiy+0.5)*dy for iiy in range(nsuby)]
+                zlin = [z[iz] + (iiz+0.5)*dz for iiz in range(nsubz)]
+                dA[iz,iy] = np.array([
+                    1.0
+                    for yc in ylin
+                    for zc in zlin
+                    if ((yc**2 + zc**2 < R_star**2) & ((yc-ypos)**2+(zc-zpos)**2 > 1.0))
+                    ]).sum()
+        dA = dA/(nsuby*nsubz)
+        
+    dA = dA*(y[1]-y[0])*(z[1]-z[0])
+    return dA
     
 def plot_plrtp_nxy(filename, groupname, save_figures=False):
     """ Plots the number density in the xy plane.
@@ -261,23 +326,6 @@ def plot_staryz_coln(filename, groupname, save_figures=False):
 
 
 
-def read_flux(lam_new):
-    """
-    reads in uv flux, and interpolates it to the velocities
-    lam_new (units = m)
-    """
-    
-    # read in file, and scale from flux integrated bins to flux
-    lamin1, lamin2, fluxin_int = np.loadtxt('../data/solar_uv.dat', unpack=True)
-    laminc = 0.5*(lamin1+lamin2)
-    fluxin = fluxin_int/(lamin2-lamin1)
-
-    # develope the interpolant
-    f = interp1d(laminc, fluxin, kind='cubic')
-
-    flux_new = f(lam_new/1e-9)
-    return flux_new
-
 
 
 def plot_staryz_colnv(filename, groupname, save_figures=False):
@@ -311,6 +359,7 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
 
 
     nv = len(v) - 1
+    dv = (v[1]-v[0])
     
     lam = lam0/(1.0+v/c)
     dlam = lam[:-1]-lam[1:]
@@ -320,6 +369,7 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
     dlam = lam[:-1]-lam[1:]
     fluxc = 0.5*(flux[:-1]+flux[1:])*dlam
 
+    #print(dv, dlam[int(nv/2)]*c/lam0)
 
     #print(lam/1e-10)
     #print(dlam/1e-10)
@@ -328,12 +378,12 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
     #print(fluxc)
 
     
-    if True:
+    if False:
     # column density in yz plane (plotted with sun)
         fig, ax = plt.subplots()
         
         #pc = ax.pcolormesh(y, z, np.sum(colnv,axis=2)*(v[1]-v[0])/coln )
-        pc = ax.pcolormesh(y, z, np.sum(colnv,axis=2), norm=LogNorm(vmin = 1e18) )
+        pc = ax.pcolormesh(y, z, np.sum(colnv,axis=2)*dv, norm=LogNorm(vmin = 1e18) )
         ax.add_patch(patches.Circle((0,0), 1, facecolor='gray'))
         fig.colorbar(pc, ax=ax, extend='min')
 
@@ -343,7 +393,8 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
 
         ax.set_title('Column in the yz plane')
 
-    if True:
+    
+    if False:
         # plot colnv(nz,:,:)
         nzt = int( len(z)/2)
         #print("nzt = ", nzt)
@@ -352,7 +403,7 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
         pc = ax.pcolormesh(y, v/1e3, colnv[nzt,:,:].T, norm=LogNorm())
         fig.colorbar(pc, ax=ax)
         
-        ax.add_patch(patches.Rectangle((-1,v[0]/1e3), 2, (v[-1]-v[0])/1e3, color='gray'))
+        ax.add_patch(patches.Rectangle((-1,v[0]/1e3), 2, dv/1e3, color='gray'))
         
         ax.set_ylabel('$v$ (km s$^{-1}$)')
         ax.set_xlabel('$y$/$R_p$')
@@ -361,6 +412,33 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
         if save_figures:
             print('saving images/staryz_colnv_example.png')
             fig.savefig('images/staryz_colnv_example.png')
+        
+        
+    if True:
+        dA = compute_IstardA(y, z, 0.0, 0.0, R_star/R_planet)
+        
+        #Trans = np.zeros(nv)
+        #for iz in range(len(z)-1):
+        #    for iy in range(len(y)-1):
+        #        Trans[:] += colnv[iz,iy,:]*dA[iz,iy]
+        #Trans = Trans/(np.pi*(R_star/R_planet)**2)
+        print("sigma_v0 = ", sigma_v0)
+        Trans = np.tensordot(np.exp(-sigma_v0*colnv), dA, axes=([0,1],[0,1]))/(np.pi*(R_star/R_planet)**2)
+        
+
+        fig, ax = plt.subplots()
+        ax.plot(lamc[::-1]/1e-10, Trans[::-1])
+
+        ax.set_xlabel('Wavelength ($\AA$)')
+
+        ax2 = ax.twiny()
+        ax2.set_xlim(v[0]/1e3, v[-1]/1e3)
+        ax2.set_xlabel('velocity (km s$^{-1}$)')
+
+        fig, ax = plt.subplots()
+        ax.plot(lamc[::-1]/1e-10, fluxc[::-1])
+        ax.plot(lamc[::-1]/1e-10, fluxc[::-1]*Trans[::-1], '--')
+            
             
     # average tau in yz plane (plotted with sun)
     fig, ax = plt.subplots()
@@ -517,5 +595,5 @@ if __name__ == "__main__":
         print("startran_colnv not yet finished")
         #plot_startran_coln(filename, groupname, save_figures=args.savefigs)
 
-    
+    print("")
     plt.show()

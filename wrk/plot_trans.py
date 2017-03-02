@@ -11,6 +11,66 @@ import h5py
 
 
 
+def read_flux(lam_new):
+    """reads in uv flux, and interpolates it to the velocities
+
+    Args:
+       lam_new: wavelengths (units = m)
+    """
+    
+    # read in file
+    lamin1, lamin2, fluxin_int = np.loadtxt('../data/solar_uv.dat', unpack=True)
+
+    # scale from flux integrated bins to flux
+    laminc = 0.5*(lamin1+lamin2)
+    fluxin = fluxin_int/(lamin2-lamin1)
+
+    # interpolate to lam_new
+    f = interp1d(laminc, fluxin, kind='cubic')
+    flux_new = f(lam_new/1e-9)
+    return flux_new
+
+def compute_IstardA(y, z, ypos, zpos, R_star, method='center'):
+    """ Computes Istar(y,z) dA
+
+    Args:
+       y, z: grid boundary edges (scaled to R_planet).
+       ypos, zpos: planet positions (scaled to R_planet)
+       R_star: the radius of the star (scaled to R_planet)
+       method: 
+          'center': check just the center of each grid (only 0 or 1, 0.1 sec)
+          'subgrid': check on a subgrid (6.8 sec)
+    
+    """
+    dA = np.zeros((len(z)-1,len(y)-1))
+
+    if (method == 'center'):
+        for iy in range(len(y)-1):
+            for iz in range(len(z)-1):
+                if ( ((y[iy]+y[iy+1])**2 + (z[iz]+z[iz+1])**2 < 4*R_star**2) &
+                        ((y[iy]+y[iy+1]-2*ypos)**2 + (z[iz]+z[iz+1]-2*zpos)**2 > 4.0) ):
+                    dA[iz,iy] = 1.0
+
+    if (method == 'subgrid'):
+        nsuby = 10
+        nsubz = 10
+        dy = (y[1]-y[0])/nsuby
+        dz = (z[1]-z[0])/nsubz
+        for iy in range(len(y)-1):
+            for iz in range(len(z)-1):
+                ylin = [y[iy] + (iiy+0.5)*dy for iiy in range(nsuby)]
+                zlin = [z[iz] + (iiz+0.5)*dz for iiz in range(nsubz)]
+                dA[iz,iy] = np.array([
+                    1.0
+                    for yc in ylin
+                    for zc in zlin
+                    if ((yc**2 + zc**2 < R_star**2) & ((yc-ypos)**2+(zc-zpos)**2 > 1.0))
+                    ]).sum()
+        dA = dA/(nsuby*nsubz)
+        
+    dA = dA*(y[1]-y[0])*(z[1]-z[0])
+    return dA
+
 
 def plot_trans_coln(filename, groupname, sigma=2.0e-23, save_figures=False):
     """ Plots the transit depths using ``startran/coln``
@@ -57,7 +117,8 @@ def plot_trans_coln(filename, groupname, sigma=2.0e-23, save_figures=False):
         for iz in range(Nz-1):
             if (( (y[iy]+y[iy+1])**2+(z[iz]+z[iz+1])**2)**0.5 < 2.0*R_star/R_planet):
                 Istar[iz,iy] = 1.0
-
+    Istar = compute_IstardA(y, z, 100, 100, R_star/R_planet)
+    
     # possibly plot star intensity
     if False:
         fig, ax = plt.subplots(subplot_kw=dict(aspect='equal'))
@@ -70,108 +131,15 @@ def plot_trans_coln(filename, groupname, sigma=2.0e-23, save_figures=False):
     for it in range(ntrans):
         print(it)
 
-        # block out planet
-        Isp = np.array(Istar, copy=True)
-        for iy in range(Ny-1):
-            for iz in range(Nz-1):
-                if (( (y[iy]+y[iy+1]-2*ypos[it])**2+(z[iz]+z[iz+1]-2*zpos[it])**2)**0.5 < 2.0):
-                    Isp[iz,iy] = 0.0
+        ## block out planet
+        #Isp = np.array(Istar, copy=True)
+        #for iy in range(Ny-1):
+        #    for iz in range(Nz-1):
+        #        if (( (y[iy]+y[iy+1]-2*ypos[it])**2+(z[iz]+z[iz+1]-2*zpos[it])**2)**0.5 < 2.0):
+        #            Isp[iz,iy] = 0.0
 
-        Isp_sum[it] = np.sum(Isp)
-
-        # attenuation due to atmosphere
-        Ispt = Isp*np.exp(-coln[it,:,:]*sigma)
-        Ispt_sum[it] = np.sum(Ispt)
-
-        # possibly plot individual views
-        if False:
-            fig, ax = plt.subplots(subplot_kw=dict(aspect='equal'))
-            pc = ax.pcolormesh(y, z, Isp, cmap='gray')
-            fig.colorbar(pc, ax=ax)
-        if False:
-            fig, ax = plt.subplots(subplot_kw=dict(aspect='equal'))
-            pc = ax.pcolormesh(y, z, Ispt, cmap='gray')
-            fig.colorbar(pc, ax=ax)
-
-    # plot the transit depth vs time
-    times = theta/w_orbit
-    
-    fig, ax = plt.subplots()
-    ax.plot(times, Isp_sum/np.sum(Istar), label='planet core')
-    ax.plot(times, Ispt_sum/np.sum(Istar), label='atmosphere')
-
-    ax.set_xlabel('time of transit (s)')
-    ax.set_title('Approx transmission during transit')
-
-    if save_figures:
-        plt.savefig('images/trans_vs_time.png')
-
-
-def plot_trans_colnv(filename, groupname, sigma=2.0e-23, save_figures=False):
-    """ Plots the transit depths using ``startran/colnyz``
-
-    The intensity along different points in the star is computed as:
-        I(y,z,t) = I_star(y,z,t) * exp(-coln(y,z,t)*sigma)
-    The transit depth is then computed as
-        T(t) = \iint_{disc} I(y,z,t) \,dy \,dz / \iint_{disc} I_star(y,z) \,dy \,dz
-
-    Args:
-        filename: name of the hdf5 file
-        groupname: name of the group to plot from
-        sigma (float): cross section. Default is 2.0e-23.
-        save_figures (bool): If True save the figure. Defaults is False.
-
-    """
-    
-    print("compute and plot transit depths")
-
-    with h5py.File(filename, 'r') as f:
-
-        g = f[groupname]
-        
-        R_planet = g.attrs['R_planet']
-        R_star = g.attrs['R_star']
-        R_orbit = g.attrs['R_orbit']
-        w_orbit = g.attrs['w_orbit']
-        
-        y = g['startran/y']/R_planet
-        z = g['startran/z']/R_planet
-
-        ntrans = g['startran/ntrans'].value
-        theta  = g['startran/theta'][:]
-        ypos   = g['startran/ypos'][:]/R_planet
-        zpos   = g['startran/zpos'][:]/R_planet
-        coln = g['startran/coln'][:,:,:]
-
-    # setup star intensity
-    Ny = len(y)
-    Nz = len(z)
-    Istar = np.zeros((Nz-1,Ny-1))
-
-    for iy in range(Ny-1):
-        for iz in range(Nz-1):
-            if (( (y[iy]+y[iy+1])**2+(z[iz]+z[iz+1])**2)**0.5 < 2.0*R_star/R_planet):
-                Istar[iz,iy] = 1.0
-
-    # possibly plot star intensity
-    if False:
-        fig, ax = plt.subplots(subplot_kw=dict(aspect='equal'))
-        pc = ax.pcolormesh(y, z, Istar, cmap='gray')
-        fig.colorbar(pc, ax=ax)
-
-    # loop though transit and compute transit depths
-    Isp_sum = np.zeros(ntrans)
-    Ispt_sum = np.zeros(ntrans)
-    for it in range(ntrans):
-        print(it)
-
-        # block out planet
-        Isp = np.array(Istar, copy=True)
-        for iy in range(Ny-1):
-            for iz in range(Nz-1):
-                if (( (y[iy]+y[iy+1]-2*ypos[it])**2+(z[iz]+z[iz+1]-2*zpos[it])**2)**0.5 < 2.0):
-                    Isp[iz,iy] = 0.0
-
+        Isp = compute_IstardA(y, z, ypos[it], zpos[it], R_star/R_planet)
+                    
         Isp_sum[it] = np.sum(Isp)
 
         # attenuation due to atmosphere
