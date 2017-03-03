@@ -6,7 +6,7 @@ program xpmc
   use constants, only: dp
   use params, only: N_particles, dt, F_ion
   use alea, only: init_alea
-  use regnum, only: init_regnum, scale_results, write_results, read_results
+  use regnum, only: init_regnum, scale_results, write_results, read_results, sim_tommi
   use photo_ionization, only: update_ionization, write_ionization
 
   implicit none
@@ -21,6 +21,14 @@ program xpmc
   character(len=128) :: infile, outfile
   NAMELIST /run_inputs/ N_particles, dt, niters, F_ion, x_vdf, infile, outfile
 
+
+!!$  ! fill in plrtp
+!!$  call read_results('tommi')
+!!$  ! fill in plxyz, staryz
+!!$  call sim_tommi()
+!!$  call init_hdf_file("Tommi.h5")
+!!$  call write_results("Tommi.h5", '', all_views)
+!!$  stop
 
   !
   ! load from 'inputs.txt'

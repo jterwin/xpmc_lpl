@@ -112,8 +112,8 @@ contains
     call random_number(r1)
     call random_number(r2)
 
-    rand_sphere(3) = 1_dp-2_dp*r1
-    r = sqrt(1 - rand_sphere(3)**2)
+    rand_sphere(3) = 1.0_dp-2.0_dp*r1
+    r = sqrt(1.0_dp - rand_sphere(3)**2)
     t = 2.0_dp*pi*r2
     rand_sphere(1) = r*cos(t)
     rand_sphere(2) = r*sin(t)

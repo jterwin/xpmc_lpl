@@ -835,6 +835,222 @@ contains
   end subroutine init_from_tommi
 
 
+  subroutine sim_tommi()
+
+    use constants, only: rkb, amu
+    use ExtFiles, only: Sol1Dstruct, ReadTommiSol
+    use subs, only: interp
+
+    type(Sol1Dstruct) :: tommisol
+    real(dp), allocatable :: coln_tab(:), colnv_tab(:,:), vc(:)
+    real(dp) :: tommisol_rmax
+
+    integer :: iv, ii, nstep, is
+    real(dp) :: s_top, ds, ns, ts, vts, s, rs
+
+    integer :: mx, my, mz, ix, iy, iz, count
+    real(dp) :: xmin, ymin, zmin, xc, yc, zc, r, coln, coln_sum, colnv(staryz_nv), colnv_sum(staryz_nv)
+
+    call ReadTommiSol(tommisol)
+    tommisol%r(1) = 1.0_dp
+    tommisol%r = tommisol%r*R_planet
+
+    allocate( coln_tab(tommisol%nlev), colnv_tab(staryz_nv, tommisol%nlev), vc(staryz_nv))
+    coln_tab(:) = 0.0_dp
+    colnv_tab(:,:) = 0.0_dp
+    forall(iv = 1:staryz_nv) vc(iv) = staryz_vmin + (real(iv,dp)-0.5_dp)*staryz_delv
+    tommisol_rmax = tommisol%r(tommisol%nlev)
+
+    write(*,*) "make coln_tab and colnv_tab"
+    do ii = 1, tommisol%nlev-1
+       ! set up
+       s_top = sqrt(tommisol_rmax**2 - tommisol%r(ii)**2)
+       nstep = ceiling(s_top/1.0e6_dp)
+       ds = s_top/real(nstep)
+
+       ! trapezoidal
+       call interp(tommisol%r, tommisol%n_H, tommisol%r(ii), ns)
+       coln_tab(ii) = coln_tab(ii) + 0.5_dp*ns*ds
+
+       call interp(tommisol%r, tommisol%T, tommisol%r(ii), ts)
+       vts = sqrt(rkb*Ts/amu)
+       colnv_tab(:,ii) = colnv_tab(:,ii) + (0.5*ns*ds/sqrt(2.0_dp*pi)/vts)*exp(-0.5_dp*(vc(:)/vts)**2)
+
+       do is = 1, nstep-1
+          s = real(is,dp)*ds
+          rs = sqrt(tommisol%r(ii)**2 + s**2)
+
+          call interp(tommisol%r, tommisol%n_H, rs, ns)
+          coln_tab(ii) = coln_tab(ii) + ns*ds
+
+          call interp(tommisol%r, tommisol%T, rs, ts)
+          vts = sqrt(rkb*Ts/amu)
+          colnv_tab(:,ii) = colnv_tab(:,ii) + (ns*ds/sqrt(2.0_dp*pi)/vts)*exp(-0.5_dp*(vc(:)/vts)**2)
+       end do
+       
+       !call interp(tommisol%r, tommisol%n_H, R0/R_planet, ns)
+       ns = tommisol%n_h(tommisol%nlev)
+       coln_tab(ii) = coln_tab(ii) + 0.5_dp*ns*ds
+
+       !call interp(tommisol%r, tommisol%T, R0/R_planet, ts)
+       ts = tommisol%T(tommisol%nlev)
+       vts = sqrt(rkb*Ts/amu)
+       colnv_tab(:,ii) = colnv_tab(:,ii) + (0.5*ns*ds/sqrt(2.0_dp*pi)/vts)*exp(-0.5_dp*(vc(:)/vts)**2)
+       !colnv_tab(:,ii) = colnv_tab(:,ii)*staryz_delv
+
+!!$       write(*,'(2I5,2F10.4,F12.1,4ES12.3)') ii, nstep, tommisol%r(ii)/R_planet, s_top/R_planet, &
+!!$            tommisol%T(ii), coln_tab(ii), sum(colnv_tab(:,ii))*staryz_delv
+    end do
+
+    coln_tab(:)    = coln_tab(:)*2.0_dp
+    colnv_tab(:,:) = colnv_tab(:,:)*2.0_dp
+
+
+
+    !
+    ! plxyz (add coln between R_planet and R0)
+    !
+    write(*,'(5x,A)') "plxyz_colnxy, plxyz_colnyz, plxyz_colnxz"
+
+    ! fix plxyz_colnxy
+    do mx = 1, plxyz_nx
+       do my = 1, plxyz_ny
+          xmin = plxyz_xmin + mx*plxyz_delx
+          ymin = plxyz_ymin + my*plxyz_dely
+          count = 0
+          coln_sum = 0.0_dp
+          do ix = 1,20
+             do iy = 1,20
+                xc = xmin + (real(ix,dp)-0.5_dp)*plxyz_delx/20.0_dp
+                yc = ymin + (real(iy,dp)-0.5_dp)*plxyz_dely/20.0_dp
+                r = sqrt(xc**2+yc**2)
+                if ( (r > r_planet) .and. (r < tommisol_rmax) ) then
+                   call interp(tommisol%r, coln_tab, r, coln)
+                   coln_sum = coln_sum + coln
+                   count = count + 1
+                end if
+             end do
+          end do
+          if (count == 0) then
+             coln = 0.0_dp
+          else
+             coln = coln_sum/count
+          end if
+          !write(*,'(I5,I5,ES12.4)') mx, my, coln
+          plxyz_colnxy(mx+1,my+1) = plxyz_colnxy(mx+1,my+1) + coln
+       end do
+    end do
+
+    ! fix plxyz_colnyz
+    do my = 1, plxyz_ny
+       do mz = 1, plxyz_nz
+          ymin = plxyz_ymin + my*plxyz_dely
+          zmin = plxyz_zmin + mz*plxyz_delz
+          count = 0
+          coln_sum = 0.0_dp
+          do iy = 1,20
+             do iz = 1,20
+                yc = ymin + (real(iy,dp)-0.5_dp)*plxyz_dely/20.0_dp
+                zc = zmin + (real(iz,dp)-0.5_dp)*plxyz_delz/20.0_dp
+                r = sqrt(yc**2+zc**2)
+                if ( (r > r_planet) .and. (r < tommisol_rmax) ) then
+                   call interp(tommisol%r, coln_tab, r, coln)
+                   coln_sum = coln_sum + coln
+                   count = count+1
+                end if
+             end do
+          end do
+          if (count == 0) then
+             coln = 0.0_dp
+          else
+             coln = coln_sum/count
+          end if
+          !write(*,'(I5,I5,3ES12.4)') my, mz, ymin/R_planet, zmin/R_planet, coln
+          plxyz_colnyz(my+1,mz+1) = plxyz_colnyz(my+1,mz+1) + coln
+       end do
+    end do
+
+    ! fix plxyz_colnxz
+    do mx = 1, plxyz_nx
+       do mz = 1, plxyz_nz
+          xmin = plxyz_xmin + mx*plxyz_delx
+          zmin = plxyz_zmin + mz*plxyz_delz
+          count = 0
+          coln_sum = 0.0_dp
+          do ix = 1,20
+             do iz = 1,20
+                xc = xmin + (real(ix,dp)-0.5_dp)*plxyz_delx/20.0_dp
+                zc = zmin + (real(iz,dp)-0.5_dp)*plxyz_delz/20.0_dp
+                r = sqrt(xc**2+zc**2)
+                if ( (r > r_planet) .and. (r < tommisol_rmax) ) then
+                   call interp(tommisol%r, coln_tab, r, coln)
+                   coln_sum = coln_sum + coln
+                   count = count+1
+                end if
+             end do
+          end do
+          if (count == 0) then
+             coln = 0.0_dp
+          else
+             coln = coln_sum/count
+          end if
+          !write(*,'(I5,I5,ES12.4)') my, mz, coln
+          plxyz_colnxz(mx+1,mz+1) = plxyz_colnxz(mx+1,mz+1) + coln
+       end do
+    end do
+
+
+    !
+    !  staryz
+    !
+    write(*,'(5x,A)') "staryz_coln, staryz_colnv"
+
+    ! fix staryz_coln
+    do my = 1, staryz_ny
+       if (mod(my,10)==0) write(*,*) my
+       do mz = 1, staryz_nz
+          ymin = staryz_ymin + my*staryz_dely
+          zmin = staryz_zmin + mz*staryz_delz
+          count = 0
+          coln_sum = 0.0_dp
+          colnv_sum(:) = 0.0_dp
+          do iy = 1,4
+             do iz = 1,4
+                yc = ymin + (real(iy,dp)-0.5_dp)*staryz_dely/4.0_dp
+                zc = zmin + (real(iz,dp)-0.5_dp)*staryz_delz/4.0_dp
+                r = sqrt(yc**2+zc**2)
+                if ( (r > r_planet) .and. (r < tommisol_rmax) ) then
+                   call interp(tommisol%r, coln_tab, r, coln)
+                   coln_sum = coln_sum + coln
+                   count = count+1
+
+                   do iv = 1, staryz_nv
+                      call interp(tommisol%r, colnv_tab(iv,:), r, colnv(iv))
+                   end do
+                   !write(*,'(2I5,3F10.3,100ES12.3)') iy, iz, yc/R_planet, zc/R_planet, r/R_planet, colnv(:)
+                   colnv_sum(:) = colnv_sum(:) + colnv(:)
+                end if
+             end do
+          end do
+          if (count == 0) then
+             coln = 0.0_dp
+             colnv(:) = 0.0_dp
+          else
+             coln = coln_sum/count
+             colnv(:) = colnv_sum(:)/count
+             !write(*,'(100ES12.3)') colnv_sum(:)
+             !write(*,'(100ES12.3)') colnv(:)
+             !stop
+          end if
+          !write(*,'(I5,I5,4ES12.4)') my, mz, ymin/R_planet, zmin/R_planet, coln, sum(colnv)
+          staryz_coln(my+1,mz+1) = staryz_coln(my+1,mz+1) + coln
+          staryz_colnv(:,my+1,mz+1) = staryz_colnv(:,my+1,mz+1) + colnv(:)
+       end do
+    end do
+       
+  end subroutine sim_tommi
+
+
   !>  \brief writes result to an hdf5 file
   subroutine write_results_hdf(filename, groupname, all_views)
 

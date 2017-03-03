@@ -15,8 +15,9 @@ sigma_0 = 5.901e-18     # m^2
 sigma_v0 = 1.343e-13    # m^3 s^-1
 
 #sigma_v0 = sigma_0
-dv_D = 14360.5
-sigma_v0 = sigma_v0/(np.sqrt(np.pi)*dv_D)
+
+#dv_D = 14360.5
+#sigma_v0 = sigma_v0/(np.sqrt(np.pi)*dv_D)
 
 
 
@@ -223,60 +224,61 @@ def plot_plxyz_coln(filename, groupname, save_figures=False):
     #print(len(y))
     #print(y)
 
-    # column density in xy plane (plotted with orbit)
-    fig, ax = plt.subplots()
-    #pc = ax.pcolormesh(x, y, colnxy, norm=LogNorm(vmin = 1e19, clip=True) )
-    pc = ax.pcolormesh(x, y, colnxy, norm=LogNorm() )
+    if True:
+        # column density in xy plane (plotted with orbit)
+        fig, ax = plt.subplots()
+        #pc = ax.pcolormesh(x, y, colnxy, norm=LogNorm(vmin = 1e19, clip=True) )
+        pc = ax.pcolormesh(x, y, colnxy, norm=LogNorm() )
 
-    #pc.cmap.set_over('k')
-    ax.add_patch(patches.Circle((0,0), 1, facecolor='gray'))
-    fig.colorbar(pc, ax=ax, extend='min')
+        #pc.cmap.set_over('k')
+        ax.add_patch(patches.Circle((0,0), 1, facecolor='gray'))
+        fig.colorbar(pc, ax=ax, extend='min')
 
-    t = np.linspace(0, 2*np.pi)
-    L = R_orbit/R_planet
-    ax.plot(L*(np.cos(t)-1), L*np.sin(t), 'k:')
+        t = np.linspace(0, 2*np.pi)
+        L = R_orbit/R_planet
+        ax.plot(L*(np.cos(t)-1), L*np.sin(t), 'k:')
 
-    #ax.set_xlim(-20,20)
-    #ax.set_ylim(-20,20)
-    ax.set_aspect('equal')
-    ax.set_title('Col Den in the xy plane')
+        #ax.set_xlim(-20,20)
+        #ax.set_ylim(-20,20)
+        ax.set_aspect('equal')
+        ax.set_title('Col Den in the xy plane')
 
-    if save_figures:
-        print('saving images/plxyz_colnxy.png')
-        plt.savefig('images/plxyz_colnxy.png')
+        if save_figures:
+            print('saving images/plxyz_colnxy.png')
+            plt.savefig('images/plxyz_colnxy.png')
 
+    if True:
+        # column density in yz plane (plotted with sun)
+        fig, ax = plt.subplots()
+        pc = ax.pcolormesh(y, z, colnyz, norm=LogNorm(vmin = 1e18) )
+        ax.add_patch(patches.Circle((0,0), 1, facecolor='gray'))
+        fig.colorbar(pc, ax=ax, extend='min')
 
-    # column density in yz plane (plotted with sun)
-    fig, ax = plt.subplots()
-    pc = ax.pcolormesh(y, z, colnyz, norm=LogNorm(vmin = 1e18) )
-    ax.add_patch(patches.Circle((0,0), 1, facecolor='gray'))
-    fig.colorbar(pc, ax=ax, extend='min')
+        t = np.linspace(0, 2*np.pi)
+        L = R_star/R_planet
+        ax.plot(L*np.cos(t), L*np.sin(t), 'k:')
 
-    t = np.linspace(0, 2*np.pi)
-    L = R_star/R_planet
-    ax.plot(L*np.cos(t), L*np.sin(t), 'k:')
+        ax.set_xlim(-20,20)
+        ax.set_ylim(-20,20)
+        ax.set_title('Col Den in the yz plane')
 
-    ax.set_xlim(-20,20)
-    ax.set_ylim(-20,20)
-    ax.set_title('Col Den in the yz plane')
+        if save_figures:
+            print('saving images/plxyz_colnyz.png')
+            plt.savefig('images/plxyz_colnyz.png')
 
-    if save_figures:
-        print('saving images/plxyz_colnyz.png')
-        plt.savefig('images/plxyz_colnyz.png')
+    if True:
+        # column density in xz plane (plotted with sun)
+        fig, ax = plt.subplots()
+        pc = ax.pcolormesh(x, z, colnxz, norm=LogNorm(vmin = 1e18) )
+        ax.add_patch(patches.Circle((0,0), 1, facecolor='gray'))
+        fig.colorbar(pc, ax=ax, extend='min')
+        ax.set_xlim(-20,20)
+        ax.set_ylim(-20,20)
+        ax.set_title('Col Den in the xz plane')
 
-    
-    # column density in xz plane (plotted with sun)
-    fig, ax = plt.subplots()
-    pc = ax.pcolormesh(x, z, colnxz, norm=LogNorm(vmin = 1e18) )
-    ax.add_patch(patches.Circle((0,0), 1, facecolor='gray'))
-    fig.colorbar(pc, ax=ax, extend='min')
-    ax.set_xlim(-20,20)
-    ax.set_ylim(-20,20)
-    ax.set_title('Col Den in the xz plane')
-
-    if save_figures:
-        print('saving images/plxyz_colnxz.png')
-        fig.savefig('images/plxyz_colnxz.png')
+        if save_figures:
+            print('saving images/plxyz_colnxz.png')
+            fig.savefig('images/plxyz_colnxz.png')
 
 
     
@@ -310,7 +312,7 @@ def plot_staryz_coln(filename, groupname, save_figures=False):
 
     # column density in yz plane (plotted with sun)
     fig, ax = plt.subplots()
-    pc = ax.pcolormesh(y, z, coln, norm=LogNorm(vmin = 1e18) )
+    pc = ax.pcolormesh(y, z, coln, norm=LogNorm(vmin = 1e18, vmax=1e26) )
     ax.add_patch(patches.Circle((0,0), 1, facecolor='gray'))
     fig.colorbar(pc, ax=ax, extend='min')
 
@@ -378,7 +380,7 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
     #print(fluxc)
 
     
-    if False:
+    if True:
     # column density in yz plane (plotted with sun)
         fig, ax = plt.subplots()
         
@@ -394,16 +396,16 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
         ax.set_title('Column in the yz plane')
 
     
-    if False:
+    if True:
         # plot colnv(nz,:,:)
         nzt = int( len(z)/2)
         #print("nzt = ", nzt)
         
         fig, ax = plt.subplots()
-        pc = ax.pcolormesh(y, v/1e3, colnv[nzt,:,:].T, norm=LogNorm())
+        pc = ax.pcolormesh(y, v/1e3, colnv[nzt,:,:].T, norm=LogNorm(vmin=1.0))
         fig.colorbar(pc, ax=ax)
         
-        ax.add_patch(patches.Rectangle((-1,v[0]/1e3), 2, dv/1e3, color='gray'))
+        ax.add_patch(patches.Rectangle((-1,v[0]/1e3), 2, (v[-1]-v[0])/1e3, color='gray'))
         
         ax.set_ylabel('$v$ (km s$^{-1}$)')
         ax.set_xlabel('$y$/$R_p$')
@@ -412,6 +414,30 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
         if save_figures:
             print('saving images/staryz_colnv_example.png')
             fig.savefig('images/staryz_colnv_example.png')
+
+    if True:
+        # plot colnv(nz,:,:)/coln(nz,:)
+        nzt = int( len(z)/2)
+        #print("nzt = ", nzt)
+        temp = np.zeros((len(y)-1, len(v)-1))
+        for iy in range(len(y)-1):
+            #if (colnv[nzt,iy,:].sum()>0):
+            #    temp[iy,:] = colnv[nzt,iy,:]/colnv[nzt,iy,:].sum()/dv
+            if (coln[nzt,iy]>0):
+                temp[iy,:] = colnv[nzt,iy,:]/coln[nzt,iy]
+        fig, ax = plt.subplots()
+        pc = ax.pcolormesh(y, v/1e3, temp.T, norm=LogNorm(vmin=1e-20,vmax=1e-4))
+        fig.colorbar(pc, ax=ax)
+        
+        ax.add_patch(patches.Rectangle((-1,v[0]/1e3), 2, (v[-1]-v[0])/1e3, color='gray'))
+        
+        ax.set_ylabel('$v$ (km s$^{-1}$)')
+        ax.set_xlabel('$y$/$R_p$')
+        ax.set_title('colnv/coln, $z=0$')
+
+        if save_figures:
+            print('saving images/staryz_colnv_normalized_example.png')
+            fig.savefig('images/staryz_colnv_normalized_example.png')
         
         
     if True:
@@ -435,29 +461,33 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
         ax2.set_xlim(v[0]/1e3, v[-1]/1e3)
         ax2.set_xlabel('velocity (km s$^{-1}$)')
 
-        fig, ax = plt.subplots()
-        ax.plot(lamc[::-1]/1e-10, fluxc[::-1])
-        ax.plot(lamc[::-1]/1e-10, fluxc[::-1]*Trans[::-1], '--')
-            
-            
-    # average tau in yz plane (plotted with sun)
-    fig, ax = plt.subplots()
-
-    #pc = ax.pcolormesh(y, z, -np.log(np.sum(np.exp(-sigma_0*colnv),axis=2)/nv), norm=Normalize(vmax=1) )
-    pc = ax.pcolormesh(y, z, -np.log(np.tensordot(np.exp(-sigma_v0*colnv), fluxc, axes=1)/np.sum(fluxc)), norm=Normalize(vmax=1) )
-
-    fig.colorbar(pc, ax=ax, extend='max')
-
-    t = np.linspace(0, 2*np.pi)
-    L = R_star/R_planet
-    ax.plot(L*np.cos(t), L*np.sin(t), 'k:')
-    ax.add_patch(patches.Circle((0,0), 1, facecolor='k'))
-
-    ax.set_title('Tau in the yz plane')
+        #fig, ax = plt.subplots()
+        #ax.plot(lamc[::-1]/1e-10, fluxc[::-1])
+        #ax.plot(lamc[::-1]/1e-10, fluxc[::-1]*Trans[::-1], '--')
+        
+        if save_figures:
+            print('saving images/staryz_colnv_trans.png')
+            fig.savefig('images/staryz_colnv_trans.png')
     
-    if save_figures:
-        print('saving images/staryz_colnv_tau.png')
-        fig.savefig('images/staryz_colnv_tau.png')
+    if True:
+        # average tau in yz plane (plotted with sun)
+        fig, ax = plt.subplots()
+
+        #pc = ax.pcolormesh(y, z, -np.log(np.sum(np.exp(-sigma_0*colnv),axis=2)/nv), norm=Normalize(vmax=1) )
+        pc = ax.pcolormesh(y, z, -np.log(np.tensordot(np.exp(-sigma_v0*colnv), fluxc, axes=1)/np.sum(fluxc)), norm=Normalize() )
+
+        fig.colorbar(pc, ax=ax, extend='max')
+
+        t = np.linspace(0, 2*np.pi)
+        L = R_star/R_planet
+        ax.plot(L*np.cos(t), L*np.sin(t), 'k:')
+        ax.add_patch(patches.Circle((0,0), 1, facecolor='k'))
+
+        ax.set_title('Tau in the yz plane')
+
+        if save_figures:
+            print('saving images/staryz_colnv_tau.png')
+            fig.savefig('images/staryz_colnv_tau.png')
 
 
 def plot_startran_coln(filename, groupname, save_figures=False):
