@@ -51,5 +51,12 @@ module params
   real(dp), parameter :: v_esc = sqrt(2.0_dp*Gcnst*M_planet/rt)
 
 
+  real(dp), parameter :: A0 = 6.265e8_dp
+  real(dp), parameter :: f0 = 0.4164_dp
+  real(dp), parameter :: lambda0 = 1215.67e-10_dp
+  real(dp), parameter :: gamma_v = A0*lambda0/(4.0_dp*pi)
+  real(dp), parameter :: sigma_v0 = e**2*f0/(4*epsilon_0*m_e*c_0)*lambda0
+
+
 
 end module params
