@@ -2,13 +2,19 @@ from __future__ import division, absolute_import, print_function, unicode_litera
 
 import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib import patches
+from matplotlib import rc, patches
 from matplotlib.colors import LogNorm, Normalize
 import h5py
 
 from scipy import constants
 from scipy.interpolate import interp1d
-    
+
+
+rc('savefig', format='png')
+       
+#rc('savefig', format='pgf', bbox='tight')
+#rc('font', family="serif", serif=[])
+
 lam0 = 1215.67e-10
 c = constants.speed_of_light
 sigma_0 = 5.901e-18     # m^2
@@ -16,10 +22,20 @@ sigma_v0 = 1.343e-13    # m^3 s^-1
 
 #sigma_v0 = sigma_0
 
-#dv_D = 14360.5
+dv_D = 14360.5
 #sigma_v0 = sigma_v0/(np.sqrt(np.pi)*dv_D)
 
+A0 = 6.265e8
+gamma_v = A0/(4*np.pi)*lam0
 
+data = {"lam": np.array([121.49,121.501,121.512,121.522,121.533,121.544,
+                             121.587,121.597,121.608,121.619,121.629,121.640]),
+        "Trans": np.array([0.991,0.920,0.934,0.905,0.947,0.922,
+                               0.962,0.888,0.928,0.899,0.947,0.991]),
+        "T_low": np.array([0.888,0.840,0.873,0.854,0.886,0.842,
+                               0.831,0.834,0.873,0.832,0.859,0.886]),
+        "T_high": np.array([1.092,1.003,0.995,0.957,1.008,1.003,
+                               1.092,0.941,0.982,0.966,1.033,1.094])}
 
 def read_flux(lam_new):
     """reads in uv flux, and interpolates it to the velocities
@@ -113,16 +129,21 @@ def plot_plrtp_nxy(filename, groupname, save_figures=False):
     y = rmesh*np.sin(pmesh)
     
     fig, ax = plt.subplots()
-    val_masked = np.ma.masked_where(den < 1.0e4, den)
+    val_masked = np.ma.masked_where(den < 1.0e9, den)
     pc = ax.pcolormesh(x, y, val_masked,
-                           norm=LogNorm(vmin=1.0e4, vmax=den.max(), clip=True),
-                           cmap='Blues')
-    fig.colorbar(pc, ax=ax, extend='min')
-    ax.set_title('density in x-y plane')
+                           norm=LogNorm(vmin=1.0e8, vmax=1e15, clip=True))
+    
+    cb = fig.colorbar(pc, ax=ax, extend='min')
+    #cb.set_label('$m^{-3}$')
+    cb.ax.set_title('m$^{-3}$')
+    
+    ax.set_title('Density in xy plane')
+    ax.set_xlabel('$x$/$R_p$')
+    ax.set_ylabel('$y$/$R_p$')
 
     if save_figures:
-        print('saving images/plrtg_nxy.png')
-        fig.savefig('images/plrtg_nxy.png')
+        print('saving images/plrtg_nxy')
+        fig.savefig('images/plrtg_nxy')
 
 
         
@@ -166,16 +187,18 @@ def plot_ionization(filename, groupname, save_figures=False):
     pc = axs[0,0].pcolormesh(x, y, col_avg*1.26e-22,
                                  norm=LogNorm(vmin=1e-2, vmax=4, clip=False), cmap='Blues')
     fig.colorbar(pc, ax=axs[0,0], extend='max')
-    axs[0,0].set_title('col-avg in x-y plane')
+    axs[0,0].set_title('tau-avg in x-y plane')
 
     pc = axs[0,1].pcolormesh(x, y, flux_avg,
                                  norm=LogNorm(), cmap='Blues_r')
-    fig.colorbar(pc, ax=axs[0,1], extend='min')
+    cb = fig.colorbar(pc, ax=axs[0,1], extend='min')
+    cb.ax.set_title('$\gamma$ s$^{-1}$')
     axs[0,1].set_title('flux-avg in x-y plane')
 
     pc = axs[1,0].pcolormesh(x, y, t_ion,
                                  norm=Normalize(vmin=2e4, vmax=1e5, clip=True), cmap='Blues')
-    fig.colorbar(pc, ax=axs[1,0], extend='max')
+    cb = fig.colorbar(pc, ax=axs[1,0], extend='max')
+    cb.ax.set_title('s')
     axs[1,0].set_title('t-ion in x-y plane')
 
     pc = axs[1,1].pcolormesh(x, y, dp_ion,
@@ -184,8 +207,8 @@ def plot_ionization(filename, groupname, save_figures=False):
     axs[1,1].set_title('dp-ion in x-y plane')
 
     if save_figures:
-        print('saving images/ionization.png')
-        fig.savefig('images/ionization.png')
+        print('saving images/ionization')
+        fig.savefig('images/ionization')
 
 
         
@@ -232,7 +255,8 @@ def plot_plxyz_coln(filename, groupname, save_figures=False):
 
         #pc.cmap.set_over('k')
         ax.add_patch(patches.Circle((0,0), 1, facecolor='gray'))
-        fig.colorbar(pc, ax=ax, extend='min')
+        cb = fig.colorbar(pc, ax=ax, extend='min')
+        cb.ax.set_title('m$^{-2}$')
 
         t = np.linspace(0, 2*np.pi)
         L = R_orbit/R_planet
@@ -242,17 +266,21 @@ def plot_plxyz_coln(filename, groupname, save_figures=False):
         #ax.set_ylim(-20,20)
         ax.set_aspect('equal')
         ax.set_title('Col Den in the xy plane')
+        ax.set_xlabel('$x$/$R_p$')
+        ax.set_ylabel('$y$/$R_p$')
 
         if save_figures:
-            print('saving images/plxyz_colnxy.png')
-            plt.savefig('images/plxyz_colnxy.png')
+            print('saving images/plxyz_colnxy')
+            plt.savefig('images/plxyz_colnxy')
 
     if True:
         # column density in yz plane (plotted with sun)
         fig, ax = plt.subplots()
         pc = ax.pcolormesh(y, z, colnyz, norm=LogNorm(vmin = 1e18) )
+        
         ax.add_patch(patches.Circle((0,0), 1, facecolor='gray'))
-        fig.colorbar(pc, ax=ax, extend='min')
+        cb = fig.colorbar(pc, ax=ax, extend='min')
+        cb.ax.set_title('m$^{-2}$')
 
         t = np.linspace(0, 2*np.pi)
         L = R_star/R_planet
@@ -261,24 +289,31 @@ def plot_plxyz_coln(filename, groupname, save_figures=False):
         ax.set_xlim(-20,20)
         ax.set_ylim(-20,20)
         ax.set_title('Col Den in the yz plane')
-
+        ax.set_xlabel('$y$/$R_p$')
+        ax.set_ylabel('$z$/$R_p$')
+    
         if save_figures:
-            print('saving images/plxyz_colnyz.png')
-            plt.savefig('images/plxyz_colnyz.png')
+            print('saving images/plxyz_colnyz')
+            plt.savefig('images/plxyz_colnyz')
 
     if True:
         # column density in xz plane (plotted with sun)
         fig, ax = plt.subplots()
         pc = ax.pcolormesh(x, z, colnxz, norm=LogNorm(vmin = 1e18) )
+        
         ax.add_patch(patches.Circle((0,0), 1, facecolor='gray'))
-        fig.colorbar(pc, ax=ax, extend='min')
+        cb = fig.colorbar(pc, ax=ax, extend='min')
+        cb.ax.set_title('m$^{-2}$')
+        
         ax.set_xlim(-20,20)
         ax.set_ylim(-20,20)
         ax.set_title('Col Den in the xz plane')
+        ax.set_xlabel('$x$/$R_p$')
+        ax.set_ylabel('$z$/$R_p$')
 
         if save_figures:
-            print('saving images/plxyz_colnxz.png')
-            fig.savefig('images/plxyz_colnxz.png')
+            print('saving images/plxyz_colnxz')
+            fig.savefig('images/plxyz_colnxz')
 
 
     
@@ -313,18 +348,22 @@ def plot_staryz_coln(filename, groupname, save_figures=False):
     # column density in yz plane (plotted with sun)
     fig, ax = plt.subplots()
     pc = ax.pcolormesh(y, z, coln, norm=LogNorm(vmin = 1e18, vmax=1e26) )
+    
     ax.add_patch(patches.Circle((0,0), 1, facecolor='gray'))
-    fig.colorbar(pc, ax=ax, extend='min')
+    cb = fig.colorbar(pc, ax=ax, extend='min')
+    cb.ax.set_title('m$^{-2}$')
 
     t = np.linspace(0, 2*np.pi)
     L = R_star/R_planet
     ax.plot(L*np.cos(t), L*np.sin(t), 'k:')
 
     ax.set_title('Col Den in the yz plane')
+    ax.set_xlabel('$y$/$R_p$')
+    ax.set_ylabel('$z$/$R_p$')
 
     if save_figures:
-        print('saving images/staryz_coln.png')
-        fig.savefig('images/staryz_coln.png')
+        print('saving images/staryz_coln')
+        fig.savefig('images/staryz_coln')
 
 
 
@@ -360,12 +399,16 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
         colnv = g['staryz/colnv'][:,:,:]  #z,y,v
 
 
+    ny = len(y) - 1
+    nz = len(z) - 1
     nv = len(v) - 1
     dv = (v[1]-v[0])
+    vc = 0.5*(v[1:]+v[:-1])
     
     lam = lam0/(1.0+v/c)
     dlam = lam[:-1]-lam[1:]
     lamc = 0.5*(lam[:-1]+lam[1:])
+    print(lam[0]/1e-10,lam[-1]/1e-10)
     
     flux = read_flux(lam)
     dlam = lam[:-1]-lam[1:]
@@ -379,41 +422,54 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
     #print(lamc/1e-10)
     #print(fluxc)
 
+    colnvb = np.zeros((nz,ny,nv))
+    for iz in range(nz):
+        for iy in range(ny):
+            for iv in range(nv):
+                colnvb[iz,iy,iv] = colnv[iz,iy,iv]
+                colnvb[iz,iy,iv] = np.sum(colnv[iz,iy,:]*(np.arctan((v[1:]-vc[iv])/gamma_v) - np.arctan((v[:-1]-vc[iv])/gamma_v)))/np.pi
+
+
     
-    if True:
+    if False:
     # column density in yz plane (plotted with sun)
         fig, ax = plt.subplots()
         
         #pc = ax.pcolormesh(y, z, np.sum(colnv,axis=2)*(v[1]-v[0])/coln )
         pc = ax.pcolormesh(y, z, np.sum(colnv,axis=2)*dv, norm=LogNorm(vmin = 1e18) )
+        
         ax.add_patch(patches.Circle((0,0), 1, facecolor='gray'))
-        fig.colorbar(pc, ax=ax, extend='min')
+        cb = fig.colorbar(pc, ax=ax, extend='min')
+        cb.ax.set_title('m$^{-2}$')
 
         t = np.linspace(0, 2*np.pi)
         L = R_star/R_planet
         ax.plot(L*np.cos(t), L*np.sin(t), 'k:')
 
         ax.set_title('Column in the yz plane')
+        ax.set_xlabel('$y$/$R_p$')
+        ax.set_ylabel('$z$/$R_p$')
 
     
-    if True:
+    if False:
         # plot colnv(nz,:,:)
         nzt = int( len(z)/2)
         #print("nzt = ", nzt)
         
         fig, ax = plt.subplots()
         pc = ax.pcolormesh(y, v/1e3, colnv[nzt,:,:].T, norm=LogNorm(vmin=1.0))
-        fig.colorbar(pc, ax=ax)
+        cb = fig.colorbar(pc, ax=ax)
+        cb.ax.set_title('m$^{-3}$ s')
         
         ax.add_patch(patches.Rectangle((-1,v[0]/1e3), 2, (v[-1]-v[0])/1e3, color='gray'))
         
-        ax.set_ylabel('$v$ (km s$^{-1}$)')
-        ax.set_xlabel('$y$/$R_p$')
         ax.set_title('colnv, $z=0$')
+        ax.set_xlabel('$y$/$R_p$')
+        ax.set_ylabel('$v$ (km s$^{-1}$)')
 
         if save_figures:
-            print('saving images/staryz_colnv_example.png')
-            fig.savefig('images/staryz_colnv_example.png')
+            print('saving images/staryz_colnv_example')
+            fig.savefig('images/staryz_colnv_example')
 
     if True:
         # plot colnv(nz,:,:)/coln(nz,:)
@@ -425,15 +481,18 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
             #    temp[iy,:] = colnv[nzt,iy,:]/colnv[nzt,iy,:].sum()/dv
             if (coln[nzt,iy]>0):
                 temp[iy,:] = colnv[nzt,iy,:]/coln[nzt,iy]
+        
         fig, ax = plt.subplots()
+        
         pc = ax.pcolormesh(y, v/1e3, temp.T, norm=LogNorm(vmin=1e-20,vmax=1e-4))
-        fig.colorbar(pc, ax=ax)
+        cb = fig.colorbar(pc, ax=ax)
+        cb.ax.set_title('m$^{-3}$ s')
         
         ax.add_patch(patches.Rectangle((-1,v[0]/1e3), 2, (v[-1]-v[0])/1e3, color='gray'))
         
-        ax.set_ylabel('$v$ (km s$^{-1}$)')
-        ax.set_xlabel('$y$/$R_p$')
         ax.set_title('colnv/coln, $z=0$')
+        ax.set_xlabel('$y$/$R_p$')
+        ax.set_ylabel('$v$ (km s$^{-1}$)')
 
         if save_figures:
             print('saving images/staryz_colnv_normalized_example.png')
@@ -441,21 +500,31 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
         
         
     if True:
+        # transmission vs wavelength (or velocity)
         dA = compute_IstardA(y, z, 0.0, 0.0, R_star/R_planet)
+        print("sigma_v0 = ", sigma_v0)
         
         #Trans = np.zeros(nv)
         #for iz in range(len(z)-1):
         #    for iy in range(len(y)-1):
         #        Trans[:] += colnv[iz,iy,:]*dA[iz,iy]
         #Trans = Trans/(np.pi*(R_star/R_planet)**2)
-        print("sigma_v0 = ", sigma_v0)
-        Trans = np.tensordot(np.exp(-sigma_v0*colnv), dA, axes=([0,1],[0,1]))/(np.pi*(R_star/R_planet)**2)
         
+        Trans = np.tensordot(np.exp(-sigma_v0*colnv), dA, axes=([0,1],[0,1]))/(np.pi*(R_star/R_planet)**2)
+        Transb = np.tensordot(np.exp(-sigma_v0*colnvb), dA, axes=([0,1],[0,1]))/(np.pi*(R_star/R_planet)**2)
+
+        print(Trans.sum()/len(Trans))
 
         fig, ax = plt.subplots()
         ax.plot(lamc[::-1]/1e-10, Trans[::-1])
+        ax.plot(lamc[::-1]/1e-10, Transb[::-1])
+
+        ax.errorbar(data["lam"]*10.0, data["Trans"],
+                        yerr=[data["Trans"]-data["T_low"], data["T_high"]-data["Trans"]],
+                        fmt='o')
 
         ax.set_xlabel('Wavelength ($\AA$)')
+        ax.set_ylim(0.7,1.2)
 
         ax2 = ax.twiny()
         ax2.set_xlim(v[0]/1e3, v[-1]/1e3)
@@ -466,8 +535,8 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
         #ax.plot(lamc[::-1]/1e-10, fluxc[::-1]*Trans[::-1], '--')
         
         if save_figures:
-            print('saving images/staryz_colnv_trans.png')
-            fig.savefig('images/staryz_colnv_trans.png')
+            print('saving images/staryz_colnv_trans')
+            fig.savefig('images/staryz_colnv_trans')
     
     if True:
         # average tau in yz plane (plotted with sun)
@@ -484,10 +553,12 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
         ax.add_patch(patches.Circle((0,0), 1, facecolor='k'))
 
         ax.set_title('Tau in the yz plane')
+        ax.set_xlabel('$y$/$R_p$')
+        ax.set_ylabel('$z$/$R_p$')
 
         if save_figures:
-            print('saving images/staryz_colnv_tau.png')
-            fig.savefig('images/staryz_colnv_tau.png')
+            print('saving images/staryz_colnv_tau')
+            fig.savefig('images/staryz_colnv_tau')
 
 
 def plot_startran_coln(filename, groupname, save_figures=False):
@@ -559,8 +630,8 @@ def plot_startran_coln(filename, groupname, save_figures=False):
 
     if save_figures:
         
-        print('saving images/startran_coln.png')
-        fig.savefig('images/startran_coln.png')
+        print('saving images/startran_coln')
+        fig.savefig('images/startran_coln')
 
 
 
@@ -576,8 +647,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Plot xpmc results from HDF5 file.')
     parser.add_argument('-f', '--file', dest='filename', default='restart.h5')
     parser.add_argument('-g', '--group', dest='groupname', default='final')
-    parser.add_argument('-cmap', help='colormap (http://matplotlib.org/users/colormaps.html)')
     parser.add_argument('--savefigs', action='store_true', help='save the figures')
+    parser.add_argument('--cmap', help='colormap (http://matplotlib.org/users/colormaps.html)')
     parser.add_argument('--style', help='style sheet (http://matplotlib.org/users/style_sheets.html)')
     parser.add_argument('plot_list', choices=all_plots, default='all', nargs='*',
                              metavar='plot_list', help='one or more of the following: '+', '.join(all_plots))

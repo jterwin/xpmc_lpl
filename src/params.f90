@@ -15,19 +15,18 @@ module params
   integer :: MAX_STEPS = 10**8
 
 
-
+  ! parameters for Jupiter and Sun
   real(dp), parameter :: M_jupiter = 1.8986e27_dp
   real(dp), parameter :: R_jupiter = 69911.0e3_dp
   real(dp), parameter :: M_sun = 1.98855e30_dp
   real(dp), parameter :: R_sun = 6.955e8_dp
 
+  ! parameters for HD209458b
   real(dp), parameter :: M_planet = 0.714_dp*M_jupiter
   real(dp), parameter :: R_planet = 1.38_dp*R_jupiter
   real(dp), parameter :: M_star   = 1.148_dp*M_sun
   real(dp), parameter :: R_star   = 1.146_dp*R_sun
   real(dp), parameter :: R_orbit  = 0.04747_dp*AU
-
-
 
 
   ! ok, now some constant for the non-inertial frame
@@ -37,15 +36,12 @@ module params
 
 
   ! starting values from Tommi
-
   real(dp), parameter :: r0 = 1.75_dp*R_planet
   real(dp), parameter :: T0 = 11627.85_dp
-  real(dp), parameter :: n0 = 9.2917d13
+  real(dp), parameter :: n0 = 9.2917e13_dp
 
+  !
   real(dp), parameter :: rt = 21.75_dp*R_planet
-
-
-
 
 
   !
@@ -53,8 +49,6 @@ module params
   real(dp), parameter :: lam0 = (Gcnst*M_planet*amu)/(r0*rkb*T0)
   real(dp), parameter :: H0 = r0/lam0
   real(dp), parameter :: v_esc = sqrt(2.0_dp*Gcnst*M_planet/rt)
-
-  !double precision :: F, W
 
 
 

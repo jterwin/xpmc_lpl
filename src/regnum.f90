@@ -100,10 +100,14 @@ module regnum
   real(dp), parameter :: staryz_dely = (staryz_ymax-staryz_ymin)/staryz_ny
   real(dp), parameter :: staryz_delz = (staryz_zmax-staryz_zmin)/staryz_nz
 
-  integer, parameter :: staryz_nv = 40
-  real(dp), parameter :: staryz_vmax = 10.0_dp*vt0
-  real(dp), parameter :: staryz_vmin = -10.0_dp*vt0
-  real(dp), parameter :: staryz_delv = (staryz_vmax-staryz_vmin)/staryz_nv
+!!$  integer, parameter :: staryz_nv = 40
+!!$  real(dp), parameter :: staryz_vmax = 10.0_dp*vt0
+!!$  real(dp), parameter :: staryz_vmin = -10.0_dp*vt0
+!!$  real(dp), parameter :: staryz_delv = (staryz_vmax-staryz_vmin)/staryz_nv
+  integer, parameter :: staryz_nv = 60
+  real(dp), parameter :: staryz_delv = 12330.3387_dp/2.0_dp    ! 0.05 Angstrom
+  real(dp), parameter :: staryz_vmax = 30.0_dp*staryz_delv
+  real(dp), parameter :: staryz_vmin = -30.0_dp*staryz_delv
 
   integer :: staryz_sums_coln(staryz_ny, staryz_nz)
   real(dp) :: staryz_coln(staryz_ny, staryz_nz)   !< MC result for coln over stellar disc
