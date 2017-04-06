@@ -397,6 +397,13 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
 
         coln = g['staryz/coln'][:,:]   #z,y
         colnv = g['staryz/colnv'][:,:,:]  #z,y,v
+        colnvb = g['staryz/colnvb'][:,:,:]  #z,y,v
+
+        trans_v = g['staryz/trans_v'][:]
+        trans_vb = g['staryz/trans_vb'][:]
+
+        tau_v = g['staryz/tau_v'][:]
+        tau_vb = g['staryz/tau_vb'][:]
 
 
     ny = len(y) - 1
@@ -404,6 +411,7 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
     nv = len(v) - 1
     dv = (v[1]-v[0])
     vc = 0.5*(v[1:]+v[:-1])
+    print(gamma_v)
     
     lam = lam0/(1.0+v/c)
     dlam = lam[:-1]-lam[1:]
@@ -422,20 +430,10 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
     #print(lamc/1e-10)
     #print(fluxc)
 
-    colnvb = np.zeros((nz,ny,nv))
-    for iz in range(nz):
-        for iy in range(ny):
-            for iv in range(nv):
-                colnvb[iz,iy,iv] = colnv[iz,iy,iv]
-                colnvb[iz,iy,iv] = np.sum(colnv[iz,iy,:]*(np.arctan((v[1:]-vc[iv])/gamma_v) - np.arctan((v[:-1]-vc[iv])/gamma_v)))/np.pi
-
-
     
-    if False:
-    # column density in yz plane (plotted with sun)
+    if True:
+        # column density in yz plane (plotted with sun)
         fig, ax = plt.subplots()
-        
-        #pc = ax.pcolormesh(y, z, np.sum(colnv,axis=2)*(v[1]-v[0])/coln )
         pc = ax.pcolormesh(y, z, np.sum(colnv,axis=2)*dv, norm=LogNorm(vmin = 1e18) )
         
         ax.add_patch(patches.Circle((0,0), 1, facecolor='gray'))
@@ -446,7 +444,22 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
         L = R_star/R_planet
         ax.plot(L*np.cos(t), L*np.sin(t), 'k:')
 
-        ax.set_title('Column in the yz plane')
+        ax.set_title('Column in the yz plane (from colnv)')
+        ax.set_xlabel('$y$/$R_p$')
+        ax.set_ylabel('$z$/$R_p$')
+
+        fig, ax = plt.subplots()
+        pc = ax.pcolormesh(y, z, np.sum(colnvb,axis=2)*dv, norm=LogNorm(vmin = 1e18) )
+        
+        ax.add_patch(patches.Circle((0,0), 1, facecolor='gray'))
+        cb = fig.colorbar(pc, ax=ax, extend='min')
+        cb.ax.set_title('m$^{-2}$')
+
+        t = np.linspace(0, 2*np.pi)
+        L = R_star/R_planet
+        ax.plot(L*np.cos(t), L*np.sin(t), 'k:')
+
+        ax.set_title('Column in the yz plane (from colnvb)')
         ax.set_xlabel('$y$/$R_p$')
         ax.set_ylabel('$z$/$R_p$')
 
@@ -471,7 +484,7 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
             print('saving images/staryz_colnv_example')
             fig.savefig('images/staryz_colnv_example')
 
-    if True:
+    if False:
         # plot colnv(nz,:,:)/coln(nz,:)
         nzt = int( len(z)/2)
         #print("nzt = ", nzt)
@@ -498,26 +511,19 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
             print('saving images/staryz_colnv_normalized_example.png')
             fig.savefig('images/staryz_colnv_normalized_example.png')
         
-        
-    if True:
-        # transmission vs wavelength (or velocity)
-        dA = compute_IstardA(y, z, 0.0, 0.0, R_star/R_planet)
-        print("sigma_v0 = ", sigma_v0)
-        
-        #Trans = np.zeros(nv)
-        #for iz in range(len(z)-1):
-        #    for iy in range(len(y)-1):
-        #        Trans[:] += colnv[iz,iy,:]*dA[iz,iy]
-        #Trans = Trans/(np.pi*(R_star/R_planet)**2)
-        
-        Trans = np.tensordot(np.exp(-sigma_v0*colnv), dA, axes=([0,1],[0,1]))/(np.pi*(R_star/R_planet)**2)
-        Transb = np.tensordot(np.exp(-sigma_v0*colnvb), dA, axes=([0,1],[0,1]))/(np.pi*(R_star/R_planet)**2)
 
-        print(Trans.sum()/len(Trans))
+    # 
+    if True:
+
+        print(trans_v.sum()/len(trans_v))
+        print(trans_vb.sum()/len(trans_vb))
 
         fig, ax = plt.subplots()
-        ax.plot(lamc[::-1]/1e-10, Trans[::-1])
-        ax.plot(lamc[::-1]/1e-10, Transb[::-1])
+        #ax.plot(lamc[::-1]/1e-10, Trans[::-1])
+        #ax.plot(lamc[::-1]/1e-10, Transb[::-1])
+        
+        ax.plot(lamc[::-1]/1e-10, trans_v[::-1])
+        ax.plot(lamc[::-1]/1e-10, trans_vb[::-1])
 
         ax.errorbar(data["lam"]*10.0, data["Trans"],
                         yerr=[data["Trans"]-data["T_low"], data["T_high"]-data["Trans"]],
@@ -542,8 +548,7 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
         # average tau in yz plane (plotted with sun)
         fig, ax = plt.subplots()
 
-        #pc = ax.pcolormesh(y, z, -np.log(np.sum(np.exp(-sigma_0*colnv),axis=2)/nv), norm=Normalize(vmax=1) )
-        pc = ax.pcolormesh(y, z, -np.log(np.tensordot(np.exp(-sigma_v0*colnv), fluxc, axes=1)/np.sum(fluxc)), norm=Normalize() )
+        pc = ax.pcolormesh(y, z, tau_vb, norm=Normalize(vmin=0.0,vmax=1.0) )
 
         fig.colorbar(pc, ax=ax, extend='max')
 
@@ -635,6 +640,81 @@ def plot_startran_coln(filename, groupname, save_figures=False):
 
 
 
+def plot_startran_colnv(filename, groupname, save_figures=False):
+    """ Plots the column densities in the  plxyz view using vdf
+
+    Contour plot of ``staryz/colnv`` versus ``staryz/y`` ``staryz/z``.
+
+    Args:
+        filename: name of the hdf5 file
+        groupname: name of the group to plot from
+        save_figures (bool): If True save the figure. Defaults to False.
+
+    """
+    
+    print("staryz: velocity column densities in yz plane")
+    
+    with h5py.File(filename, 'r') as f:
+
+        g = f[groupname]
+        
+        R_planet = g.attrs['R_planet']
+        R_star = g.attrs['R_star']
+        R_orbit = g.attrs['R_orbit']
+        
+        y = g['startran/y']/R_planet
+        z = g['startran/z']/R_planet
+        v = g['startran/v'][:]
+
+        ntrans = g['startran/ntrans'].value
+        ypos   = g['startran/ypos'][:]/R_planet
+        zpos   = g['startran/zpos'][:]/R_planet
+
+        coln = g['startran/coln'][:,:,:]   #z,y
+        #colnv = g['startran/colnv'][:,:,:]  #z,y,v
+        #colnvb = g['startran/colnvb'][:,:,:]  #z,y,v
+
+        trans_v = g['startran/trans_v'][:,:]
+        trans_vb = g['startran/trans_vb'][:,:]
+
+        tau_v = g['startran/tau_v'][:,:]
+        tau_vb = g['startran/tau_vb'][:,:]
+
+
+    ny = len(y) - 1
+    nz = len(z) - 1
+    nv = len(v) - 1
+    dv = (v[1]-v[0])
+    vc = 0.5*(v[1:]+v[:-1])
+    print(gamma_v)
+    
+    lam = lam0/(1.0+v/c)
+    dlam = lam[:-1]-lam[1:]
+    lamc = 0.5*(lam[:-1]+lam[1:])
+    print(lam[0]/1e-10,lam[-1]/1e-10)
+    
+    flux = read_flux(lam)
+    dlam = lam[:-1]-lam[1:]
+    fluxc = 0.5*(flux[:-1]+flux[1:])*dlam
+
+    if True:
+
+        fig, ax = plt.subplots()
+
+        for it in range(ntrans):
+            ax.plot(vc/1e3, trans_v[it,:], label=str(it))
+
+        ax.set_xlabel('velocity (km/s)')
+        ax.legend()
+
+        fig, ax = plt.subplots()
+
+        for it in range(ntrans):
+            ax.plot(vc/1e3, trans_vb[it,:], label=str(it))
+
+        ax.set_xlabel('velocity (km/s)')
+        ax.legend()
+
 
 if __name__ == "__main__":
 
@@ -693,8 +773,7 @@ if __name__ == "__main__":
         plot_startran_coln(filename, groupname, save_figures=args.savefigs)
 
     if ('startran_colnv' in plot_list):
-        print("startran_colnv not yet finished")
-        #plot_startran_coln(filename, groupname, save_figures=args.savefigs)
+        plot_startran_colnv(filename, groupname, save_figures=args.savefigs)
 
     print("")
     plt.show()

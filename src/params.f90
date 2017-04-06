@@ -27,6 +27,7 @@ module params
   real(dp), parameter :: M_star   = 1.148_dp*M_sun
   real(dp), parameter :: R_star   = 1.146_dp*R_sun
   real(dp), parameter :: R_orbit  = 0.04747_dp*AU
+  real(dp), parameter :: theta_inc = 0.06_dp
 
 
   ! ok, now some constant for the non-inertial frame

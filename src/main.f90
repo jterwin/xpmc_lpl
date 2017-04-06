@@ -122,11 +122,11 @@ program xpmc
 contains
 
   
-  subroutine print_stuff_init()
+subroutine print_stuff_init()
 
     use constants, only: pi
     use params, only: vt0, lam0, H0, r0, n0, R_star, R_planet, R_orbit
-    use regnum, only: plrtp_delr, plrtp_deltheta, plrtp_delphi, plxyz_delx, plxyz_dely, plxyz_delz, plrtp_delvs
+    use regnum, only: plrtp_delr, plrtp_deltheta, plrtp_delphi
 
     
     !F = 0.25_dp*vt0*sqrt(8.0_dp/pi)
@@ -135,14 +135,14 @@ contains
     !write(*,*) n0*vt0/sqrt(2.0_dp*pi)*amu*(4.0_dp*pi*r0**2)
 
     ! write out some key values
-    write(*,"(A20,ES10.4)") "lambda_0 = ", lam0
-    write(*,"(A20,ES10.4,A,F10.5,A)") "H0 = ", H0, ", = ",H0/r0,"*r_0"
-    write(*,"(A20,ES10.4)") "kn0 ~ ", 1.0_dp/(n0*H0*3e-19)
+    write(*,"(A15,ES10.4)") "lambda_0 = ", lam0
+    write(*,"(A15,ES10.4,A,F10.5,A)") "H0 = ", H0, ", = ",H0/r0,"*r_0"
+    write(*,"(A15,ES10.4)") "kn0 ~ ", 1.0_dp/(n0*H0*3e-19)
     write(*,*) "jeans fraction = ", (1.0_dp+lam0)*exp(-lam0)
 
-    write(*,"(A20,ES10.4)") "Rstar/rp = ", R_star/R_planet
-    write(*,"(A20,ES10.4)") "Rsp/Rp = ", R_orbit/R_planet 
-    write(*,"(A20,ES10.4)") "2*pi*rsp/vt = ", 2.0_dp*pi*r_orbit/vt0
+    write(*,"(A15,ES10.4)") "Rstar/rp = ", R_star/R_planet
+    write(*,"(A15,ES10.4)") "Rsp/Rp = ", R_orbit/R_planet 
+    write(*,"(A15,ES10.4)") "2*pi*rsp/vt = ", 2.0_dp*pi*r_orbit/vt0
     !write(*,*) "T_orb = ", T_orb
 
     write(*,*) ""
@@ -152,11 +152,11 @@ contains
     enddo
     !write(*,*) 1.0_dp-sum(w_vdf(1:nstep_vdf))
 
-    write(*,"(A20,ES10.4)") "vt0 = ", vt0
-    write(*,"(A20,ES10.4)") "r step", vt0*dt/plrtp_delr
-    write(*,"(A20,ES10.4)") "theta step", vt0*dt/(r0*plrtp_deltheta)
-    write(*,"(A20,ES10.4)") "phi step", vt0*dt/(r0*plrtp_delphi)
-    write(*,"(A20,ES10.4)") "plrtp_delr/H0", plrtp_delr/H0
+    write(*,"(A15,ES10.4)") "vt0 = ", vt0
+    write(*,*) "    r step", vt0*dt/plrtp_delr
+    write(*,*) "theta step", vt0*dt/(r0*plrtp_deltheta)
+    write(*,*) "  phi step", vt0*dt/(r0*plrtp_delphi)
+    write(*,*) "   plrtp_delr/H0", plrtp_delr/H0
 
 
   end subroutine print_stuff_init
@@ -164,7 +164,6 @@ contains
   !>  \brief initialize 
   subroutine init_hdf_file(filename)
 
-    use params, only: N_particles, dt, F_ion, R_planet, R_star, R_orbit, w_orbit, vt0
     use hdf5_utils
 
     character(len=*), intent(in) :: filename
@@ -277,6 +276,7 @@ contains
                 exit
              endif
 
+#ifdef ONE_BODY
              ! partical escapes top
              if (r .gt. rt) then
                 !E_final = 0.5_dp*sum(v**2)/vt0**2 - lam0*r0/r
@@ -292,7 +292,8 @@ contains
                    CYCLE
                 endif
              endif
-
+#endif
+             
              ! particle returns below lb
              if (r .le. r0) then
 !!$                if (E_0 .gt. 0.0_dp) then

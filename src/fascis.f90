@@ -37,10 +37,14 @@ contains
   !> \brief subroutine to time step a particle
   !
   subroutine move_particle(x,v,r,xs,rs)
-
+    
+#ifdef ONE_BODY
     use constants, only: Gcnst
-    use params, only: dt, R_orbit, M_planet, alpha, beta, w_orbit
-
+    use params, only: dt, M_planet
+#else
+    use params, only: dt, R_orbit, alpha, beta, w_orbit
+#endif
+    
     real(dp), intent(inout) :: x(3)    !< position relative to the planet
     real(dp), intent(inout) :: v(3)    !< velocity
     real(dp), intent(inout) :: r       !< radius

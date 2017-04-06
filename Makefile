@@ -20,10 +20,9 @@ ifeq (gnu,$(findstring gnu,$(MAKECMDGOALS)))
   FC = gfortran
 
   FFLAGS = -O3 -fimplicit-none
-  #gnu mpi_gnu: FFLAGS = -O3 -fimplicit-none
-  #gnu mpi_gnu: FFLAGS = -O0 -Wall -fcheck=all
-  #gnu mpi_gnu: FFLAGS = -O0 -Wall -Wextra -Wimplicit-interface -fPIC -fmax-errors=1 -g -fcheck=all -fbacktrace
-  #gnu mpi_gnu: FFLAGS = -O3 -Wall -Wextra -Wimplicit-interface -fcheck=all -fbacktrace -ffpe-trap=zero,overflow,underflow,denormal  -std=f2008
+  #FFLAGS = -O0 -Wall -fcheck=all
+  #FFLAGS = -O0 -Wall -Wextra -Wimplicit-interface -fPIC -fmax-errors=1 -fcheck=all -fbacktrace
+  #FFLAGS = -O3 -Wall -Wextra -Wimplicit-interface -fcheck=all -fbacktrace -ffpe-trap=zero,overflow,underflow,denormal  -std=f2008
 
   FFLAGS += -J$(SRCDIR)
 
@@ -35,7 +34,7 @@ ifeq (intel,$(findstring intel,$(MAKECMDGOALS)))
   FC = ifort
 
   FFLAGS = -O2
-  #intel: FLAGS = -Ofast
+  #FLAGS = -Ofast
 
   FFLAGS += -module $(SRCDIR)
 

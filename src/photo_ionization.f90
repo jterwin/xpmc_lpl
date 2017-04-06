@@ -26,7 +26,7 @@ contains
   function is_ionized(x, r, rs)
 
     use constants, ONLY: AU
-    use params, ONLY: r0, rt, r_orbit, dt
+    use params, ONLY: r0, rt, dt
 
     use regnum, ONLY: locate_cell_index
 
@@ -74,11 +74,11 @@ contains
   !
   subroutine init_ionization()
 
-    use constants, ONLY: cs
+    use constants, ONLY: c_0
     use params, ONLY: F_ion, dt
     use ExtFiles, only: UVstruct, ReadUVstruct
 
-    real(dp), parameter :: lam_min = 0.0_dp, lam_max = 95.0_dp
+    !real(dp), parameter :: lam_min = 0.0_dp, lam_max = 95.0_dp
 
     integer :: ilam
     type(uvstruct) :: solarvals
@@ -86,7 +86,7 @@ contains
     ! read in some external data sets
     call ReadUVstruct(solarvals)
     do ilam = 1,solarvals%nlam
-       solarvals%sigma(ilam) = h2_xsec(cs/solarvals%lam(ilam)*1.0d9)*1e-4
+       solarvals%sigma(ilam) = h2_xsec(c_0/solarvals%lam(ilam)*1.0d9)*1e-4
     end do
 
 
@@ -123,7 +123,7 @@ contains
   !
   subroutine update_ionization()
 
-    use constants, ONLY: AU, cs
+    use constants, ONLY: AU, c_0
     use params, ONLY: r_planet, r0, rt, r_orbit, F_ion, dt
     use regnum, ONLY: locate_cell_index, plrtp_n
 
@@ -153,7 +153,7 @@ contains
 
     ! read in some external data sets
     call ReadUVstruct(solarvals)
-    solarvals%sigma(:) = h2_xsec(cs/solarvals%lam(:)*1.0d9)
+    solarvals%sigma(:) = h2_xsec(c_0/solarvals%lam(:)*1.0d9)
     call ReadTommiSol(tommisol)
 !!$    do ilam = 1,solarvals%nlam
 !!$       !write(*,'(F12.4,ES14.4,ES14.4)') solarvals%lam(ilam), solarvals%flux(ilam), solarvals%sigma(ilam)
@@ -405,7 +405,6 @@ contains
     character(len=*), intent(in) :: groupname   !< subgroup within hdf file
 
     integer(HID_T) :: file_id, loc_id, group_id
-    logical :: link_exists
 
     ! 
     if (len_trim(groupname) > 0) then

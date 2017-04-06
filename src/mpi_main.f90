@@ -158,7 +158,7 @@ contains
 
     use constants, only: pi
     use params, only: vt0, lam0, H0, r0, n0, R_star, R_planet, R_orbit
-    use regnum, only: plrtp_delr, plrtp_deltheta, plrtp_delphi, plxyz_delx, plxyz_dely, plxyz_delz
+    use regnum, only: plrtp_delr, plrtp_deltheta, plrtp_delphi
 
     
     !F = 0.25_dp*vt0*sqrt(8.0_dp/pi)
@@ -197,7 +197,6 @@ contains
   !>  \brief initialize 
   subroutine init_hdf_file(filename)
 
-    use params, only: N_particles, dt, F_ion, R_planet, R_star, R_orbit, w_orbit, vt0
     use hdf5_utils
 
     character(len=*), intent(in) :: filename
@@ -207,16 +206,16 @@ contains
     call hdf_open_file(file_id, trim(filename), STATUS='REPLACE')
     write(*,*) 'init_hdf_file: ',file_id, filename
 
-    ! write parameters
-    call hdf_write_attribute(file_id, "", "N_particles", N_particles)
-    call hdf_write_attribute(file_id, "", "dt", dt)
-    call hdf_write_attribute(file_id, "", "F_ion", F_ion)
-
-    call hdf_write_attribute(file_id, "", "R_planet", R_planet)
-    call hdf_write_attribute(file_id, "", "R_star", R_star)
-    call hdf_write_attribute(file_id, "", "R_orbit", R_orbit)
-    call hdf_write_attribute(file_id, "", "w_orbit", w_orbit)
-    call hdf_write_attribute(file_id, "", "vt0", vt0)
+!!$    ! write parameters
+!!$    call hdf_write_attribute(file_id, "", "N_particles", N_particles)
+!!$    call hdf_write_attribute(file_id, "", "dt", dt)
+!!$    call hdf_write_attribute(file_id, "", "F_ion", F_ion)
+!!$
+!!$    call hdf_write_attribute(file_id, "", "R_planet", R_planet)
+!!$    call hdf_write_attribute(file_id, "", "R_star", R_star)
+!!$    call hdf_write_attribute(file_id, "", "R_orbit", R_orbit)
+!!$    call hdf_write_attribute(file_id, "", "w_orbit", w_orbit)
+!!$    call hdf_write_attribute(file_id, "", "vt0", vt0)
  
     !
     call hdf_close_file(file_id)
@@ -237,8 +236,8 @@ contains
     root = 0
     
     ncells = plrtp_nr*plrtp_ntheta*plrtp_nphi
-    ncells3 = 3.0_dp*ncells
-    ncells4 = 4.0_dp*ncells
+    ncells3 = 3*ncells
+    ncells4 = 4*ncells
 
     write(*,*) taskid, t_ion_thin
     
