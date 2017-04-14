@@ -28,7 +28,7 @@ contains
     use constants, ONLY: AU
     use params, ONLY: r0, rt, dt
 
-    use regnum, ONLY: locate_cell_index
+    use regnum, ONLY: locate_plrtp_index
 
     logical :: is_ionized
     real(dp), intent(in) :: x(3)   !< particle position relative to planet
@@ -42,7 +42,7 @@ contains
     if (r > r0 .and. r < rt) then
 
        ! lookup tion
-       call locate_cell_index(x,r,indr,indt,indp)
+       call locate_plrtp_index(x,r,indr,indt,indp)
        t_ion = t_ion_cell(indr,indt,indp)
        dp = dP_ion_cell(indr,indt,indp)
 
@@ -125,7 +125,7 @@ contains
 
     use constants, ONLY: AU, c_0
     use params, ONLY: r_planet, r0, rt, r_orbit, F_ion, dt
-    use regnum, ONLY: locate_cell_index, plrtp_n
+    use regnum, ONLY: locate_plrtp_index, plrtp_n
 
     use ExtFiles, only: UVstruct, ReadUVstruct, Sol1Dstruct, ReadTommiSol
     use subs, only: interp
@@ -239,7 +239,7 @@ contains
 
                 else if (r < rt) then
                    n1 = n2
-                   call locate_cell_index(xyz,r,indr,indt,indp)
+                   call locate_plrtp_index(xyz,r,indr,indt,indp)
                    n2 = plrtp_n(indr,indt,indp)
                    
 !!$                   if (colN < 1.0e50_dp) then

@@ -14,6 +14,7 @@ module regnum
 
   implicit none
 
+  
   !>  \defgroup plrtp Planet views in r,theta,phi coordinates
   !>  \{
 
@@ -21,7 +22,7 @@ module regnum
   integer, parameter :: plrtp_nr = 40       !< cells in r
   integer, parameter :: plrtp_ntheta = 19   !< cells in theta
   integer, parameter :: plrtp_nphi = 36     !< cells in phi
-  !  integer, parameter :: nr = 200, ntheta = 73, nphi = 144
+  !integer, parameter :: nr = 200, ntheta = 73, nphi = 144
 
   real(dp), parameter :: plrtp_delr = (rt-r0)/plrtp_nr
   real(dp), parameter :: plrtp_deltheta = pi/plrtp_ntheta
@@ -38,15 +39,15 @@ module regnum
   real(dp) :: plrtp_t(plrtp_nr,plrtp_ntheta,plrtp_nphi,4)    !< MC result for temperature
 
 
-  ! velocity histograms by cell
-  integer, parameter :: plrtp_nvs = 40
-
-  real(dp), parameter :: plrtp_vsmax = 10.0_dp*vt0
-  real(dp), parameter :: plrtp_vsmin = -10.0_dp*vt0
-  real(dp), parameter :: plrtp_delvs = (plrtp_vsmax-plrtp_vsmin)/plrtp_nvs
-
-  integer :: plrtp_sums_vs(plrtp_nr,plrtp_ntheta,plrtp_nphi,plrtp_nvs)    
-  real(dp) :: plrtp_vs(plrtp_nr,plrtp_ntheta,plrtp_nphi,plrtp_nvs)       !< MC result for vs histogram in spherical cells 
+!!$  ! velocity histograms by cell
+!!$  integer, parameter :: plrtp_nvs = 40
+!!$
+!!$  real(dp), parameter :: plrtp_vsmax = 10.0_dp*vt0
+!!$  real(dp), parameter :: plrtp_vsmin = -10.0_dp*vt0
+!!$  real(dp), parameter :: plrtp_delvs = (plrtp_vsmax-plrtp_vsmin)/plrtp_nvs
+!!$
+!!$  integer :: plrtp_sums_vs(plrtp_nr,plrtp_ntheta,plrtp_nphi,plrtp_nvs)    
+!!$  real(dp) :: plrtp_vs(plrtp_nr,plrtp_ntheta,plrtp_nphi,plrtp_nvs)       !< MC result for vs histogram in spherical cells 
 
 !!$  integer :: sums_hist_vi(nr,ntheta,nphi,3,nv)
 !!$  !integer :: sums_hist_v(nv, nv, nv, nr,ntheta,nphi)
@@ -56,7 +57,34 @@ module regnum
 
   !>  \}
 
+  
+  !>  \defgroup stsec Conical cross section from star in r, theta, phi
+  !>  \{
+  ! 20 / 0.2654, 25 / 0.3275, 30 / 0.3872
+  integer, parameter :: stsec_nr = 40
+  integer, parameter :: stsec_ntheta = 40
+  integer, parameter :: stsec_nphi = 40
 
+  real(dp), parameter :: stsec_rmin = R_orbit - 20.0_dp*R_planet
+  real(dp), parameter :: stsec_rmax = R_orbit + 20.0_dp*R_planet
+  real(dp), parameter :: stsec_thetamin = pi/2.0_dp - 0.2654_dp
+  real(dp), parameter :: stsec_thetamax = pi/2.0_dp + 0.2654_dp
+  real(dp), parameter :: stsec_phimin = -0.2654_dp
+  real(dp), parameter :: stsec_phimax = 0.2654_dp
+
+  real(dp), parameter :: stsec_delr = (stsec_rmax-stsec_rmin)/stsec_nr
+  real(dp), parameter :: stsec_deltheta = (stsec_thetamax-stsec_thetamin)/stsec_ntheta
+  real(dp), parameter :: stsec_delphi = (stsec_phimax-stsec_phimin)/stsec_nphi
+
+  integer  :: stsec_sums_n(stsec_nr, stsec_ntheta, stsec_nphi)
+  real(dp) :: stsec_n(stsec_nr, stsec_ntheta, stsec_nphi)
+
+!!$  integer  :: stsec_sums_nv(stsec_nv, stsec_nr, stsec_nphi, stsec_nphi)
+!!$  real(dp) :: stsec_nv(stsec_nv, stsec_nr, stsec_nphi, stsec_nphi)
+
+  !> \}
+
+  
   !>  \defgroup plxyz Planet views in xyz coordinates
   !>  \{
   ! column grid properties
@@ -86,7 +114,6 @@ module regnum
   !> \}
 
 
-
   !>  \defgroup staryz Star views in yz coordinates (ie stellar transit)
   !>  \{
   integer, parameter :: staryz_ny = 200
@@ -109,10 +136,10 @@ module regnum
   real(dp), parameter :: staryz_vmax = 30.0_dp*staryz_delv
   real(dp), parameter :: staryz_vmin = -30.0_dp*staryz_delv
 
-  integer :: staryz_sums_coln(staryz_ny, staryz_nz)
+  integer  :: staryz_sums_coln(staryz_ny, staryz_nz)
   real(dp) :: staryz_coln(staryz_ny, staryz_nz)   !< MC result for coln over stellar disc
 
-  integer :: staryz_sums_colnv(staryz_nv, staryz_ny, staryz_nz)
+  integer  :: staryz_sums_colnv(staryz_nv, staryz_ny, staryz_nz)
   real(dp) :: staryz_colnv(staryz_nv, staryz_ny, staryz_nz)
   real(dp) :: staryz_colnvb(staryz_nv, staryz_ny, staryz_nz)
 
@@ -144,7 +171,7 @@ module regnum
   real(dp), parameter :: startran_vmin = staryz_vmin
   real(dp), parameter :: startran_delv = staryz_delv
 
-  integer, parameter :: startran_ntrans = 5
+  integer, parameter  :: startran_ntrans = 5
   real(dp), parameter :: startran_thetamin = -0.15_dp
   real(dp), parameter :: startran_thetamax = 0.15_dp
 
@@ -152,10 +179,10 @@ module regnum
   real(dp) :: startran_xpos(startran_ntrans), startran_ypos(startran_ntrans), startran_zpos(startran_ntrans)
   real(dp) :: startran_rmatrix(3, 3, startran_ntrans)
 
-  integer :: startran_sums_coln(startran_ny, startran_nz, startran_ntrans)
+  integer  :: startran_sums_coln(startran_ny, startran_nz, startran_ntrans)
   real(dp) :: startran_coln(startran_ny, startran_nz, startran_ntrans)       !< MC result for coln over stellar disc
 
-  integer :: startran_sums_colnv(staryz_nv, staryz_ny, staryz_nz, startran_ntrans)
+  integer  :: startran_sums_colnv(staryz_nv, staryz_ny, staryz_nz, startran_ntrans)
   real(dp) :: startran_colnv(staryz_nv, staryz_ny, staryz_nz, startran_ntrans)
 
   real(dp) :: startran_dA(staryz_ny,staryz_nz, startran_ntrans)
@@ -167,7 +194,7 @@ module regnum
 
   !> \}
 
-
+  
 contains
 
 
@@ -233,31 +260,26 @@ contains
     real(dp) :: xtemp(3), vtemp(3), vxtemp, rtemp
     integer :: it
 
+    ! plrtp view
     if (r > r0 .and. r < rt) then
-
-       call locate_cell_index(x,r,indr,indt,indp)
-
-       ! cell sums
-       vtemp = Vxyz_to_Vrtp(v,x)
+       call locate_plrtp_index(x, r, indr, indt, indp)
        plrtp_sums_n(indr,indt,indp)    = plrtp_sums_n(indr,indt,indp) + 1
+       
+       vtemp = Vxyz_to_Vrtp(v,x)
        plrtp_sums_v(indr,indt,indp,:)  = plrtp_sums_v(indr,indt,indp,:) + vtemp
        plrtp_sums_v2(indr,indt,indp,:) = plrtp_sums_v2(indr,indt,indp,:) + vtemp**2
-
-       ! velocity histograms (todo: can this be fixed)
-       indv = ceiling((dot_product(v,xs)/rs-plrtp_vsmin)/plrtp_delvs)
-       if (indv >= 1 .and. indv <= plrtp_nvs) then
-          plrtp_sums_vs(indr,indt,indp,indv) = plrtp_sums_vs(indr,indt,indp,indv) + 1
-       endif
-
-!!$       if (ALL(abs(vtemp(:)) .le. vmax)) then
-!!$          FORALL(ii=1:3) indvs(ii) = ceiling((vtemp(ii)+vmax)/delv)
-!!$          FORALL(ii=1:3) sums_hist_vi(indr,indt,indp, ii,indvs(ii)) = &
-!!$               sums_hist_vi(indr,indt,indp, ii,indvs(ii)) + 1
-!!$          !sums_hist_v(indvs(1),indvs(2),indvs(3), indr,indt,indp) = &
-!!$          !     sums_hist_v(indv(1),indv(2),indv(3), indr,indt,indp) + 1
+!!$       ! velocity histograms (todo: can this be fixed)
+!!$       indv = ceiling((dot_product(v,xs)/rs-plrtp_vsmin)/plrtp_delvs)
+!!$       if (indv >= 1 .and. indv <= plrtp_nvs) then
+!!$          plrtp_sums_vs(indr,indt,indp,indv) = plrtp_sums_vs(indr,indt,indp,indv) + 1
 !!$       endif
-
     endif
+    
+    ! stsec view
+    call locate_stsec_index(xs, rs, indr, indt, indp)
+    if ( (indr > 0) .and. (indt > 0) .and. (indp > 0) ) then
+       stsec_sums_n(indr,indt,indp) = stsec_sums_n(indr,indt,indp) + 1
+    end if
 
     ! stop here for quick sims
     if (all_views .eqv. .true.) then
@@ -302,7 +324,8 @@ contains
 
           xtemp(:) = (x(1)+R_orbit)*startran_rmatrix(:,1,it) + &
                x(2)*startran_rmatrix(:,2,it) + x(3)*startran_rmatrix(:,3,it)
-          if ( (xs(1) > 0.0_dp) .and. &
+
+          if ( (xtemp(1) > 0.0_dp) .and. &
                (xtemp(2) > startran_ymin) .and. (xtemp(2) < startran_ymax) .and. &
                (xtemp(3) > startran_zmin) .and. (xtemp(3) < startran_zmax) ) then
              indy = ceiling((xtemp(2)-startran_ymin)/startran_dely)
@@ -310,11 +333,13 @@ contains
              startran_sums_coln(indy,indz,it) = startran_sums_coln(indy,indz,it) + 1
 
              rtemp = sqrt(xtemp(1)**2+xtemp(2)**2+xtemp(3)**2)
-             vxtemp = (xtemp(1)*(sqrt(rtemp**2-xtemp(3)**2)*v(1)-xtemp(3)*v(3))/rtemp-xtemp(2)*v(2))/rtemp
+             !vxtemp = (xtemp(1)*(sqrt(rtemp**2-xtemp(3)**2)*v(1)-xtemp(3)*v(3))/rtemp-xtemp(2)*v(2))/rtemp
+             vxtemp = (xtemp(1)*v(1)-xtemp(2)*v(2)-xtemp(3)*v(3))/rtemp
              if ( (vxtemp > startran_vmin) .and. (vxtemp < startran_vmax) ) then
                 indv = ceiling((vxtemp - startran_vmin)/startran_delv)
                 startran_sums_colnv(indv,indy,indz,it) = startran_sums_colnv(indv,indy,indz,it) + 1
              end if
+
              
           endif
        end do
@@ -345,8 +370,11 @@ contains
     plrtp_n(:,:,:)    = plrtp_n(:,:,:)    + real(plrtp_sums_n(:,:,:),dp)*weight
     plrtp_v(:,:,:,:)  = plrtp_v(:,:,:,:)  + plrtp_sums_v(:,:,:,:)*weight
     plrtp_v2(:,:,:,:) = plrtp_v2(:,:,:,:) + plrtp_sums_v2(:,:,:,:)*weight
-    plrtp_vs(:,:,:,:) = plrtp_vs(:,:,:,:) + real(plrtp_sums_vs(:,:,:,:), dp)*weight
+!!$    plrtp_vs(:,:,:,:) = plrtp_vs(:,:,:,:) + real(plrtp_sums_vs(:,:,:,:), dp)*weight
 
+    stsec_n(:,:,:)    = stsec_n(:,:,:)    + real(stsec_sums_n(:,:,:),dp)*weight
+
+    
     ! stop here for quick sims
     if (all_views .eqv. .true.) then
        plxyz_colnxy(:,:) = plxyz_colnxy(:,:) + plxyz_sums_colnxy(:,:)*weight
@@ -377,7 +405,8 @@ contains
     logical, intent(in) :: all_views   !< if .false., only do plrtp
 
     real(dp) :: F, W
-    real(dp) :: cell_rb(0:plrtp_nr), cell_volume(plrtp_nr,plrtp_ntheta,plrtp_nphi)
+    real(dp) :: plrtp_rb(0:plrtp_nr), plrtp_volume(plrtp_nr,plrtp_ntheta,plrtp_nphi)
+    real(dp) :: stsec_rb(0:plrtp_nr), stsec_volume(stsec_nr,stsec_ntheta,stsec_nphi)
     integer :: ir, it, ip, ii
 
     real(dp) :: v(0:staryz_nv), vc(staryz_nv), ltcdf(staryz_nv), flux_vc(staryz_nv)
@@ -417,12 +446,12 @@ contains
     write(*,'(5x,A)') "plrtp_n, plrtp_v, plrtp_v2, plrtp_T, plrtp_vs"
     
     do ir = 0, plrtp_nr
-       cell_rb(ir) = r0 + real(ir,dp)*plrtp_delr
+       plrtp_rb(ir) = r0 + real(ir,dp)*plrtp_delr
     enddo
     do ir = 1, plrtp_nr
        do it = 1, plrtp_ntheta
           do ip = 1, plrtp_nphi
-             cell_volume(ir,it,ip) = (cell_rb(ir)**3-cell_rb(ir-1)**3)*&
+             plrtp_volume(ir,it,ip) = (plrtp_rb(ir)**3-plrtp_rb(ir-1)**3)*&
                   (cos(real(it-1,dp)*plrtp_deltheta)-cos(real(it,dp)*plrtp_deltheta))*plrtp_delphi/3.0_dp
           enddo
        enddo
@@ -442,21 +471,38 @@ contains
        endwhere
     enddo
     plrtp_t(:,:,:,4) = sum(plrtp_t(:,:,:,1:3),dim=4)/3.0_dp
-    plrtp_n(:,:,:) = plrtp_n(:,:,:) / cell_volume(:,:,:) * W
+    plrtp_n(:,:,:) = plrtp_n(:,:,:) / plrtp_volume(:,:,:) * W
     !write(*,'(1000ES10.3)') plrtp_n(:,1,1)
     !write(*,'(1000ES10.3)') plrtp_t(4,:,1,1)
 
-    ! scale velocity histogram (todo, remove normalization->scale by W)
-    do ir = 1, plrtp_nr
-       do it = 1, plrtp_ntheta
-          do ip = 1, plrtp_nphi
-             if (sum(plrtp_vs(ir,it,ip,:)) .gt. 0.0_dp) then
-                plrtp_vs(ir,it,ip,:) = plrtp_vs(ir,it,ip,:)/sum(plrtp_vs(ir,it,ip,:))
-             endif
+!!$    ! scale velocity histogram (todo, remove normalization->scale by W)
+!!$    do ir = 1, plrtp_nr
+!!$       do it = 1, plrtp_ntheta
+!!$          do ip = 1, plrtp_nphi
+!!$             if (sum(plrtp_vs(ir,it,ip,:)) .gt. 0.0_dp) then
+!!$                plrtp_vs(ir,it,ip,:) = plrtp_vs(ir,it,ip,:)/sum(plrtp_vs(ir,it,ip,:))
+!!$             endif
+!!$          enddo
+!!$       enddo
+!!$    enddo
+
+
+    ! stsec ???
+    do ir = 0, stsec_nr
+       stsec_rb(ir) = stsec_rmin + real(ir,dp)*stsec_delr
+    enddo
+    do ir = 1, stsec_nr
+       do it = 1, stsec_ntheta
+          do ip = 1, stsec_nphi
+             stsec_volume(ir,it,ip) = (stsec_rb(ir)**3-stsec_rb(ir-1)**3) * &
+                  (cos(stsec_thetamin+real(it-1,dp)*stsec_deltheta)-cos(stsec_thetamin+real(it,dp)*stsec_deltheta)) * &
+                  stsec_delphi/3.0_dp
           enddo
        enddo
     enddo
+    stsec_n(:,:,:) = stsec_n(:,:,:) / stsec_volume(:,:,:) * W
 
+    
 
     ! stop here for quick sims
     if (all_views .eqv. .true.) then
@@ -793,6 +839,7 @@ contains
                 end do
              end do
           enddo
+          write(*,*) sum(temp_colnvb(:,:,:))/sum(startran_colnv(:,:,:,it))
 
           !write(*,'(5x,A)') "da, "
           do my = 1,startran_ny
@@ -816,6 +863,7 @@ contains
                 startran_dA(my,mz,it) = count/real(nbref*nbref,dp)*startran_dely*startran_delz/(pi*R_star**2)
              end do
           end do
+          write(*,*) sum( startran_dA(:,:,it) )
 
           !write(*,'(5x,A)') "startran_trans, startran_transb"
           do iv = 1, startran_nv
@@ -942,34 +990,62 @@ contains
     use subs, only: interp
 
     type(Sol1Dstruct) :: tommisol
-
-    real(dp) :: cell_rb(0:plrtp_nr), x, y
-    integer :: ir
+    
+    real(dp) :: x(3), r, xs(3), rs, theta, phi, temp
+    integer :: ir, it, ip
 
     !
     call zero_sums()
     call zero_results()
-    do ir = 0, plrtp_nr
-       cell_rb(ir) = r0 + real(ir,dp)*plrtp_delr
-    enddo
+
     call ReadTommiSol(tommisol)
 
     !
     do ir = 1, plrtp_nr
-       x = cell_rb(ir-1)/r_planet
-       if (x <= tommisol%r(tommisol%nlev)) then
-          call interp(tommisol%r, tommisol%n_H, x, y)
-          plrtp_n(ir,:,:) = y
-          call interp(tommisol%r, tommisol%T, x, y)
-          plrtp_t(ir,:,:,:) = y
+       r = (r0 + real(ir-1,dp)*plrtp_delr)/R_planet
+       if (r <= tommisol%r(tommisol%nlev)) then
+          call interp(tommisol%r, tommisol%n_H, r, temp)
+          plrtp_n(ir,:,:) = temp
+          call interp(tommisol%r, tommisol%T, r, temp)
+          plrtp_t(ir,:,:,:) = temp
        else
-          y = tommisol%n_H(tommisol%nlev)*(tommisol%r(tommisol%nlev)/x)**2
-          plrtp_n(ir,:,:) = y
-          y = tommisol%T(tommisol%nlev)*(tommisol%r(tommisol%nlev)/x)
-          plrtp_t(ir,:,:,:) = y
+          temp = tommisol%n_H(tommisol%nlev)*(tommisol%r(tommisol%nlev)/r)**2
+          plrtp_n(ir,:,:) = temp
+          temp = tommisol%T(tommisol%nlev)*(tommisol%r(tommisol%nlev)/r)
+          plrtp_t(ir,:,:,:) = temp
        end if
     end do
 
+    do ir = 1, stsec_nr
+       rs = stsec_rmin + (real(ir,dp)-1.0_dp)*stsec_delr
+       do it = 1, stsec_ntheta
+          theta = stsec_thetamin + (real(it,dp)-0.5_dp)*stsec_deltheta
+          do ip = 1, stsec_nphi
+             phi = stsec_phimin + (real(ip,dp)-0.5_dp)*stsec_delphi
+             xs(1) = rs*sin(theta)*cos(phi)
+             xs(2) = rs*sin(theta)*sin(phi)
+             xs(3) = rs*cos(theta)
+             x(1) = xs(1) - R_orbit
+             x(2) = xs(2)
+             x(3) = xs(3)
+             r = sqrt(x(1)*x(1) + x(2)*x(2) + x(3)*x(3))
+             !write(*,*) xs(:)/r_planet, rs/r_planet
+             !write(*,*) x(:)/r_planet, r/r_planet
+             r = r/R_planet
+             if (r <= r0/r_planet) then
+                stsec_n(ir,it,ip) = 0.0_dp
+             elseif (r <= tommisol%r(tommisol%nlev)) then
+                call interp(tommisol%r, tommisol%n_H, r, temp)
+                stsec_n(ir,it,ip) = temp
+                write(*,*) ir, it, ip, temp
+             else
+                temp = tommisol%n_H(tommisol%nlev)*(tommisol%r(tommisol%nlev)/r)**2
+                stsec_n(ir,it,ip) = temp
+             end if
+          end do
+       end do
+    end do
+    
   end subroutine init_from_tommi
 
 
@@ -1255,7 +1331,7 @@ contains
     allocate( r(0:plrtp_nr), theta(0:plrtp_ntheta), phi(0:plrtp_nphi) )
     forall (ii = 0:plrtp_nr)         r(ii) = r0 + real(ii,dp)*plrtp_delr
     forall (ii = 0:plrtp_ntheta) theta(ii) = real(ii,dp)*plrtp_deltheta
-    forall (ii = 0:plrtp_nphi)     phi(ii) = real(ii,dp)*plrtp_delphi
+    forall (ii = 0:plrtp_nphi)     phi(ii) = real(ii,dp)*plrtp_delphi - pi
     call hdf_write_dataset(loc_id, "plrtp/r", r)
     call hdf_write_dataset(loc_id, "plrtp/theta", theta)
     call hdf_write_dataset(loc_id, "plrtp/phi", phi)
@@ -1266,14 +1342,35 @@ contains
     call hdf_write_dataset(loc_id, "plrtp/v", plrtp_v)
     call hdf_write_dataset(loc_id, "plrtp/T", plrtp_t)
 
-    ! write vs, plrtp_vs 
-    allocate( v(0:plrtp_nvs) )
-    forall (ii = 0:plrtp_nvs) v(ii) = plrtp_vsmin + real(ii,dp)*plrtp_delvs
-    call hdf_write_dataset(loc_id, "plrtp/vs_grid", v)
-    deallocate( v )
-    call hdf_write_dataset(loc_id, "plrtp/vs", plrtp_vs)
+!!$    ! write vs, plrtp_vs 
+!!$    allocate( v(0:plrtp_nvs) )
+!!$    forall (ii = 0:plrtp_nvs) v(ii) = plrtp_vsmin + real(ii,dp)*plrtp_delvs
+!!$    call hdf_write_dataset(loc_id, "plrtp/vs_grid", v)
+!!$    deallocate( v )
+!!$    call hdf_write_dataset(loc_id, "plrtp/vs", plrtp_vs)
 
+    
+    !
+    ! write out stsec group
+    !
 
+    ! create group
+    call hdf_create_group(loc_id, "stsec")
+
+    ! write r, theta, phi
+    allocate( r(0:stsec_nr), theta(0:stsec_ntheta), phi(0:stsec_nphi) )
+    forall (ii = 0:stsec_nr)         r(ii) = stsec_rmin     + real(ii,dp)*stsec_delr
+    forall (ii = 0:stsec_ntheta) theta(ii) = stsec_thetamin + real(ii,dp)*stsec_deltheta
+    forall (ii = 0:stsec_nphi)     phi(ii) = stsec_phimin   + real(ii,dp)*stsec_delphi
+    call hdf_write_dataset(loc_id, "stsec/r", r)
+    call hdf_write_dataset(loc_id, "stsec/theta", theta)
+    call hdf_write_dataset(loc_id, "stsec/phi", phi)
+    deallocate( r, theta, phi )
+
+    ! write datasets: stsec_n
+    call hdf_write_dataset(loc_id, "stsec/n", stsec_n)
+
+    
     ! stop here for quick sims
     if (all_views .eqv. .true.) then
 
@@ -1412,8 +1509,8 @@ contains
     write(201,'(2ES15.7)') r0, rt
     write(201,'(3I10)') plxyz_nx, plxyz_ny, plxyz_nz
     write(201,'(6ES15.7)') plxyz_xmin, plxyz_xmax, plxyz_ymin, plxyz_ymax, plxyz_zmin, plxyz_zmax
-    write(201,'(I10)') plrtp_nvs
-    write(201,'(ES15.7)') plrtp_vsmax 
+!!$    write(201,'(I10)') plrtp_nvs
+!!$    write(201,'(ES15.7)') plrtp_vsmax 
     close(201)
 
     !
@@ -1437,16 +1534,16 @@ contains
     enddo
     close(210)
 
-    !
-    open(UNIT=220, file = '../data/results_cell_hist_vs.txt') 
-    do ir = 1, plrtp_nr
-       do it = 1, plrtp_ntheta
-          do ip = 1, plrtp_nphi
-             write(220,'(1000ES15.7)') plrtp_vs(ir,it,ip,:)
-          enddo
-       enddo
-    enddo
-    close(UNIT=220)
+!!$    !
+!!$    open(UNIT=220, file = '../data/results_cell_hist_vs.txt') 
+!!$    do ir = 1, plrtp_nr
+!!$       do it = 1, plrtp_ntheta
+!!$          do ip = 1, plrtp_nphi
+!!$             write(220,'(1000ES15.7)') plrtp_vs(ir,it,ip,:)
+!!$          enddo
+!!$       enddo
+!!$    enddo
+!!$    close(UNIT=220)
 
 
 !!$    !
@@ -1540,26 +1637,26 @@ contains
 !!$    enddo
 !!$    close(UNIT=203)
 
-    inquire( FILE='./data/results_cell_hist_vs.txt', EXIST=OK )
-    !write(*,*) OK
-    if (plrtp_nvs == nv_p .AND. OK) then
-       !
-       write(*,*) "reading hist_vs"
-       open(UNIT=220, file = './data/results_cell_hist_vs.txt') 
-       do ir = 1, plrtp_nr
-          do it = 1, plrtp_ntheta
-             do ip = 1, plrtp_nphi
-                read(220,'(1000ES15.7)') plrtp_vs(ir,it,ip,:)
-             enddo
-          enddo
-       enddo
-       close(UNIT=220)
-    else
-       write(*,*) "stop due to nv or vmax"
-       plrtp_vs(:,:,:,:) = 0.0_dp
-       !stop
-       !call MPI_Abort(MPI_COMM_WORLD, ierr)
-    endif
+!!$    inquire( FILE='./data/results_cell_hist_vs.txt', EXIST=OK )
+!!$    !write(*,*) OK
+!!$    if (plrtp_nvs == nv_p .AND. OK) then
+!!$       !
+!!$       write(*,*) "reading hist_vs"
+!!$       open(UNIT=220, file = './data/results_cell_hist_vs.txt') 
+!!$       do ir = 1, plrtp_nr
+!!$          do it = 1, plrtp_ntheta
+!!$             do ip = 1, plrtp_nphi
+!!$                read(220,'(1000ES15.7)') plrtp_vs(ir,it,ip,:)
+!!$             enddo
+!!$          enddo
+!!$       enddo
+!!$       close(UNIT=220)
+!!$    else
+!!$       write(*,*) "stop due to nv or vmax"
+!!$       plrtp_vs(:,:,:,:) = 0.0_dp
+!!$       !stop
+!!$       !call MPI_Abort(MPI_COMM_WORLD, ierr)
+!!$    endif
 
     ! dont need to read in plxyz or staryz view
 !!$    !
@@ -1604,7 +1701,9 @@ contains
     plrtp_sums_v(:,:,:,:) = 0
     plrtp_sums_v2(:,:,:,:) = 0
 !!$    plrtp_sums_vi(:,:,:,:,:) = 0
-    plrtp_sums_vs(:,:,:,:) = 0
+!!$    plrtp_sums_vs(:,:,:,:) = 0
+
+    stsec_sums_n(:,:,:) = 0
 
     plxyz_sums_colnxy(:,:) = 0
     plxyz_sums_colnyz(:,:) = 0
@@ -1614,7 +1713,7 @@ contains
     staryz_sums_colnv(:,:,:) = 0
 
     startran_sums_coln(:,:,:) = 0
-!!$    startran_sums_colnv(:,:,:,:) = 0
+    startran_sums_colnv(:,:,:,:) = 0
 
   end subroutine zero_sums
 
@@ -1626,9 +1725,11 @@ contains
     plrtp_v(:,:,:,:) = 0.0_dp
     plrtp_v2(:,:,:,:) = 0.0_dp
     plrtp_t(:,:,:,:) = 0.0_dp
-    plrtp_vs(:,:,:,:) = 0.0_dp
+!!$    plrtp_vs(:,:,:,:) = 0.0_dp
 !!$    plrtp_vi(:,:,:,:,:) = 0.0_dp
 
+    stsec_n(:,:,:) = 0.0_dp
+    
     plxyz_colnxy(:,:) = 0.0_dp
     plxyz_colnyz(:,:) = 0.0_dp
     plxyz_colnxz(:,:) = 0.0_dp
@@ -1637,13 +1738,13 @@ contains
     staryz_colnv(:,:,:) = 0.0_dp
 
     startran_coln(:,:,:) = 0.0_dp
-!!$    startran_colnv(:,:,:,:) = 0.0_dp
+    startran_colnv(:,:,:,:) = 0.0_dp
 
   end subroutine zero_results
 
 
   !>  \brief returns cell indices for given x,r
-  subroutine locate_cell_index(x, r, indr, indt, indp)
+  subroutine locate_plrtp_index(x, r, indr, indt, indp)
 
     real(dp), intent(in) :: x(3)   !< position relative to planet
     real(dp), intent(in) :: r      !< distance from planet center
@@ -1665,7 +1766,37 @@ contains
     end if
     indp = ceiling((phi+pi)/plrtp_delphi)
 
-  end subroutine locate_cell_index
+  end subroutine locate_plrtp_index
 
+
+    !>  \brief returns cell indices for given x,r
+  subroutine locate_stsec_index(xs, rs, indr, indt, indp)
+
+    real(dp), intent(in) :: xs(3)   !< position relative to planet
+    real(dp), intent(in) :: rs      !< distance from planet center
+    integer, intent(out) :: indr    !< r index in array
+    integer, intent(out) :: indt    !< theta index in array
+    integer, intent(out) :: indp    !< phi index in array
+
+    real(dp) :: theta, phi
+
+    ! get cell index
+    theta = acos(xs(3)/rs)
+    phi = atan2(xs(2),xs(1))
+
+    if ( (rs > stsec_rmin) .and. (rs < stsec_rmax) .and. &
+         (theta > stsec_thetamin) .and. (theta < stsec_thetamax) .and. &
+         (phi > stsec_phimin) .and. (phi < stsec_phimax) ) then
+
+       indr = ceiling((rs-stsec_rmin)/stsec_delr)
+       indt = ceiling((theta-stsec_thetamin)/stsec_deltheta)
+       indp = ceiling((phi-stsec_phimin)/stsec_delphi)
+    else
+       indr = -1
+       indt = -1
+       indp = -1
+    endif
+
+  end subroutine locate_stsec_index
 
 end module regnum

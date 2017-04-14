@@ -118,7 +118,7 @@ def plot_plrtp_nxy(filename, groupname, save_figures=False):
         R_planet = g.attrs['R_planet']
         
         r = g['plrtp/r'][:]/R_planet
-        phi = g['plrtp/phi'][:]-np.pi
+        phi = g['plrtp/phi'][:]
         den = g['plrtp/n'][:,10,:]
 
 
@@ -145,6 +145,55 @@ def plot_plrtp_nxy(filename, groupname, save_figures=False):
         print('saving images/plrtg_nxy')
         fig.savefig('images/plrtg_nxy')
 
+
+def plot_stsec_nxy(filename, groupname, save_figures=False):
+    """ Plots the number density in the xy plane.
+
+    Contour plot of ``stsec/n`` vs ``stsec/r`` and ``stsec/phi``
+    for the middle ``stsec/theta``.
+
+    Args:
+        filename: name of the hdf5 file
+        groupname: name of the group to plot from
+        save_figures (bool): If True save the figure. Defaults to False.
+
+    """
+    print("plrtp: number density in xy planes")
+
+    with h5py.File(filename, 'r') as f:
+
+        g = f[groupname]
+        
+        R_planet = g.attrs['R_planet']
+        
+        r = g['stsec/r'][:]/R_planet
+        phi = g['stsec/phi'][:]
+        den = g['stsec/n'][:,20,:]
+
+
+    print(phi)
+    print(den.min(), den.max())
+
+    rmesh, pmesh = np.meshgrid(r, phi)
+    x = rmesh*np.cos(pmesh)
+    y = rmesh*np.sin(pmesh)
+    
+    fig, ax = plt.subplots()
+    val_masked = np.ma.masked_where(den < 1.0e9, den)
+    pc = ax.pcolormesh(x, y, val_masked,
+                           norm=LogNorm(vmin=1.0e8, vmax=1e15, clip=True))
+    
+    cb = fig.colorbar(pc, ax=ax, extend='min')
+    #cb.set_label('$m^{-3}$')
+    cb.ax.set_title('m$^{-3}$')
+    
+    ax.set_title('Density in xy plane')
+    ax.set_xlabel('$x$/$R_p$')
+    ax.set_ylabel('$y$/$R_p$')
+
+    if save_figures:
+        print('saving images/stsec_nxy')
+        fig.savefig('images/stsec_nxy')
 
         
         
@@ -598,6 +647,8 @@ def plot_startran_coln(filename, groupname, save_figures=False):
         zpos   = g['startran/zpos'][:]/R_planet
         coln = g['startran/coln'][:,:,:]
 
+        dA = g['startran/dA'][:,:,:]
+
 
     N = int(round(np.sqrt(ntrans)+0.49))
     M = int(ntrans/N)
@@ -637,6 +688,29 @@ def plot_startran_coln(filename, groupname, save_figures=False):
         
         print('saving images/startran_coln')
         fig.savefig('images/startran_coln')
+
+    # plot dA
+    if False:
+        fig, axs = plt.subplots(M,N) 
+        t = np.linspace(0, 2*np.pi)
+        L = R_star/R_planet
+        
+        for it in range(ntrans):
+            pc = axs.flat[it].pcolormesh(y, z, dA[it,:,:], norm=Normalize(), cmap='gray' )
+            
+            #axs.flat[it].add_patch(patches.Circle((ypos[it],zpos[it]), 1, facecolor='k'))
+            #axs.flat[it].plot(L*np.cos(t), L*np.sin(t), 'k:')
+            
+            axs.flat[it].set_xlim(-L,L)
+            axs.flat[it].set_aspect('equal')
+            axs.flat[it].tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
+            
+        # turn off other axes... 
+        for it in range(ntrans,axs.size):
+            axs.flat[it].axis('off')
+            
+        # remove as much space between subplots as possible
+        fig.subplots_adjust(hspace=0.0, wspace=0.0)
 
 
 
@@ -707,6 +781,7 @@ def plot_startran_colnv(filename, groupname, save_figures=False):
         ax.set_xlabel('velocity (km/s)')
         ax.legend()
 
+        
         fig, ax = plt.subplots()
 
         for it in range(ntrans):
@@ -715,13 +790,48 @@ def plot_startran_colnv(filename, groupname, save_figures=False):
         ax.set_xlabel('velocity (km/s)')
         ax.legend()
 
+    if True:
+        
+        N = int(round(np.sqrt(ntrans)+0.49))
+        M = int(ntrans/N)
+        M = M + 1 if (M*N < ntrans) else M
+        
+        fig, axs = plt.subplots(M,N)
 
+        for it in range(ntrans):
+            pc = axs.flat[it].pcolormesh(y, z, tau_vb[it,:,:], norm=Normalize())
+
+            axs.flat[it].set_xlim(-R_star/R_planet, R_star/R_planet)
+            axs.flat[it].set_aspect('equal')
+            axs.flat[it].tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
+            
+        # turn off other axes... 
+        for it in range(ntrans,axs.size):
+            axs.flat[it].axis('off')
+            
+        # remove as much space between subplots as possible
+        fig.subplots_adjust(hspace=0.0, wspace=0.0)
+        
+        # plot a single colorbar to the right
+        fig.subplots_adjust(right=0.8)
+        cbar_ax = fig.add_axes([0.85, 0.15, 0.05, 0.7])
+        fig.colorbar(pc, cax=cbar_ax, extend='min')
+        
+        fig.suptitle('Col Den in transits')
+
+
+
+
+
+
+
+        
 if __name__ == "__main__":
 
     import argparse
     from matplotlib import rc
 
-    all_plots = ['all','plrtp_nxy', 'ionization', 'plxyz_coln', 'staryz_coln',
+    all_plots = ['all','plrtp_nxy', 'stsec_nxy', 'ionization', 'plxyz_coln', 'staryz_coln',
                           'staryz_colnv', 'startran_coln', 'startran_colnv']
 
     parser = argparse.ArgumentParser(description='Plot xpmc results from HDF5 file.')
@@ -757,6 +867,9 @@ if __name__ == "__main__":
     if ('plrtp_nxy' in plot_list):
         plot_plrtp_nxy(filename, groupname, save_figures=args.savefigs)
     
+    if ('stsec_nxy' in plot_list):
+        plot_stsec_nxy(filename, groupname, save_figures=args.savefigs)
+        
     if ('ionization' in plot_list):
         plot_ionization(filename, groupname, save_figures=args.savefigs)
 
