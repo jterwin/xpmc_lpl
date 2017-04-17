@@ -76,7 +76,7 @@ program xpmc
   call init_hdf_file(outfile)
   all_views = .false.
   call write_results(outfile, 'init', all_views)
-
+  call write_ionization(outfile, 'init')
 
   ! do intermediate iterations
   all_views = .false.
@@ -271,7 +271,7 @@ subroutine print_stuff_init()
 
 
              !
-             if (is_ionized(x, r, rs)) then
+             if (is_ionized(xs, rs)) then
                 sum_ionize = sum_ionize + 1
                 exit
              endif
