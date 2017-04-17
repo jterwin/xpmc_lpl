@@ -168,11 +168,11 @@ def plot_stsec_nxy(filename, groupname, save_figures=False):
         
         r = g['stsec/r'][:]/R_planet
         phi = g['stsec/phi'][:]
-        den = g['stsec/n'][:,20,:]
 
+        nt = np.floor( (len(g['stsec/theta'])-1)/2.0 )
 
-    print(phi)
-    print(den.min(), den.max())
+        den = g['stsec/n'][:,nt,:]
+
 
     rmesh, pmesh = np.meshgrid(r, phi)
     x = rmesh*np.cos(pmesh)
@@ -201,8 +201,8 @@ def plot_ionization(filename, groupname, save_figures=False):
     """ Plots the ionization rates in the xy plane.
 
     Contour plot of ``photo_ion/col_avg``, ``photo_ion/flux_avg``, 
-    ``photo_ion/t_ion``, and ``photo_ion/dp_ion`` vs ``plrtp/r`` and ``plrtp/phi``
-    for the middle ``plrtp/theta``.
+    ``photo_ion/t_ion``, and ``photo_ion/dp_ion`` vs ``stsec/r`` and ``stsec/phi``
+    for the middle ``stsec/theta``.
 
     Args:
         filename: name of the hdf5 file
@@ -218,13 +218,15 @@ def plot_ionization(filename, groupname, save_figures=False):
         
         R_planet = g.attrs['R_planet']
         
-        r = g['plrtp/r'][:]/R_planet
-        phi = g['plrtp/phi'][:]-np.pi
+        r = g['stsec/r'][:]/R_planet
+        phi = g['stsec/phi'][:]
 
-        col_avg  = g['photo_ion/col_avg'][:,10,:]
-        flux_avg = g['photo_ion/flux_avg'][:,10,:]
-        t_ion    = g['photo_ion/t_ion'][:,10,:]
-        dp_ion   = g['photo_ion/dp_ion'][:,10,:]
+        nt = np.floor( (len(g['stsec/theta'])-1)/2.0 )
+        
+        col_avg  = g['photo_ion/col_avg'][:,nt,:]
+        flux_avg = g['photo_ion/flux_avg'][:,nt,:]
+        t_ion    = g['photo_ion/t_ion'][:,nt,:]
+        dp_ion   = g['photo_ion/dp_ion'][:,nt,:]
 
 
     rmesh, pmesh = np.meshgrid(r, phi)
@@ -239,13 +241,13 @@ def plot_ionization(filename, groupname, save_figures=False):
     axs[0,0].set_title('tau-avg in x-y plane')
 
     pc = axs[0,1].pcolormesh(x, y, flux_avg,
-                                 norm=LogNorm(), cmap='Blues_r')
+                                 norm=LogNorm(vmin=1e-6), cmap='Blues_r')
     cb = fig.colorbar(pc, ax=axs[0,1], extend='min')
     cb.ax.set_title('$\gamma$ s$^{-1}$')
     axs[0,1].set_title('flux-avg in x-y plane')
 
     pc = axs[1,0].pcolormesh(x, y, t_ion,
-                                 norm=Normalize(vmin=2e4, vmax=1e5, clip=True), cmap='Blues')
+                                 norm=LogNorm(vmin=1e3, vmax=1e5, clip=True), cmap='Blues')
     cb = fig.colorbar(pc, ax=axs[1,0], extend='max')
     cb.ax.set_title('s')
     axs[1,0].set_title('t-ion in x-y plane')

@@ -4,14 +4,14 @@
 module photo_ionization
 
   use constants, only: dp
-  use regnum, ONLY: plrtp_nr, plrtp_ntheta, plrtp_nphi
+  use regnum, ONLY: stsec_nr, stsec_ntheta, stsec_nphi
   implicit none
 
   !
-  real(dp) :: flux_avg(plrtp_nr,plrtp_ntheta,plrtp_nphi)      !< average solar energy flux in each cell
-  real(dp) :: col_avg(plrtp_nr,plrtp_ntheta,plrtp_nphi)       !< average column density in each cell
-  real(dp) :: t_ion_cell(plrtp_nr,plrtp_ntheta,plrtp_nphi)    !< average ionization lifetime
-  real(dp) :: dP_ion_cell(plrtp_nr,plrtp_ntheta,plrtp_nphi)   !< probabilty of ionization for a time step
+  real(dp) :: flux_avg(stsec_nr,stsec_ntheta,stsec_nphi)      !< average solar energy flux in each cell
+  real(dp) :: col_avg(stsec_nr,stsec_ntheta,stsec_nphi)       !< average column density in each cell
+  real(dp) :: t_ion_cell(stsec_nr,stsec_ntheta,stsec_nphi)    !< average ionization lifetime
+  real(dp) :: dP_ion_cell(stsec_nr,stsec_ntheta,stsec_nphi)   !< probabilty of ionization for a time step
 
   !
   real(dp) :: t_ion_thin    !< ionization lifetime at 1 AU without shielding
@@ -23,37 +23,31 @@ contains
   !
   !> \brief return logical true/false if particle is ionized this time step
   !
-  function is_ionized(x, r, rs)
+  function is_ionized(xs, rs)
 
-    use constants, ONLY: AU
-    use params, ONLY: r0, rt, dt
-
-    use regnum, ONLY: locate_plrtp_index
+    use constants, only: AU
+    use params, only: r0, rt, dt
+    use regnum, only: locate_stsec_index
 
     logical :: is_ionized
-    real(dp), intent(in) :: x(3)   !< particle position relative to planet
-    real(dp), intent(in) :: r      !< distance from planet center
-    real(dp), intent(in) :: rs     !< distance from star
+    real(dp), intent(in) :: xs(3)   !< particle position relative to star
+    real(dp), intent(in) :: rs      !< distance from star
 
     integer :: indr, indt, indp
 
     real(dp) :: t_ion, dp, ran
 
-    if (r > r0 .and. r < rt) then
 
-       ! lookup tion
-       call locate_plrtp_index(x,r,indr,indt,indp)
+    call locate_stsec_index(xs, rs, indr, indt, indp)
+    
+    if ( (indr > 0) .and. (indt > 0) .and. (indp > 0) ) then
        t_ion = t_ion_cell(indr,indt,indp)
        dp = dP_ion_cell(indr,indt,indp)
-
     else
-
        ! thin limit
        t_ion = t_ion_thin * (rs/AU)**2
        dp = 1-exp(-dt/t_ion)
        !write(*,*) rs/AU, dp
-
-
     endif
 
     call random_number(ran)
@@ -74,8 +68,8 @@ contains
   !
   subroutine init_ionization()
 
-    use constants, ONLY: c_0
-    use params, ONLY: F_ion, dt
+    use constants, ONLY: c_0, AU
+    use params, ONLY: F_ion, dt, R_orbit
     use ExtFiles, only: UVstruct, ReadUVstruct
 
     !real(dp), parameter :: lam_min = 0.0_dp, lam_max = 95.0_dp
@@ -102,6 +96,8 @@ contains
     write(*,'(A30,ES12.4)') "dP_ion_thin", dp_ion_thin
     write(*,*) ""
 
+    t_ion_cell(:,:,:) = t_ion_thin*(AU/R_orbit)**2
+
 
   end subroutine init_ionization
 
@@ -123,29 +119,28 @@ contains
   !
   subroutine update_ionization()
 
-    use constants, ONLY: AU, c_0
+    use constants, ONLY: AU, c_0, pi
     use params, ONLY: r_planet, r0, rt, r_orbit, F_ion, dt
-    use regnum, ONLY: locate_plrtp_index, plrtp_n
+    use regnum, ONLY: locate_stsec_index, stsec_n, stsec_rmin, stsec_thetamin, stsec_phimin, &
+         stsec_delr, stsec_deltheta, stsec_delphi
 
     use ExtFiles, only: UVstruct, ReadUVstruct, Sol1Dstruct, ReadTommiSol
     use subs, only: interp
-
-!!$    integer :: NNX = 1000, NNY = 1000, NNZ = 1000
-!!$    integer :: NNX = 400, NNY = 400, NNZ = 400
-    integer :: NNX = 200, NNY = 200, NNZ = 200
-
-    real(dp) :: delx, dely, delz, delA
-    real(dp) :: xyz(3), r, xyzs(3), rs, colN
-
+    
     type(uvstruct) :: solarvals
     type(Sol1Dstruct) :: tommisol
 
-    integer :: ix, iy, iz, mx1, mx2
-    real(dp) :: n1, n2, tinv
-    integer :: indr, indt, indp
-    integer :: counts_avg(plrtp_nr,plrtp_ntheta,plrtp_nphi)
+    integer :: ir, it, ip
 
-!!$    integer :: ir, ip, it
+    real(dp) :: dA, x(3), r, theta, phi
+    real(dp), allocatable :: flux(:), flux2(:)
+
+    real(dp) :: stsec_rb(0:stsec_nr), stsec_volume(stsec_nr,stsec_ntheta,stsec_nphi)
+    
+!!$    integer :: MMR1, MMR2, MMT1, MMT2, MMP1, MMP2
+!!$    integer :: mr, mt, mp
+!!$    real(dp) :: rmin, tmin, pmin, rsc, thetac, phic, dVol, temp, xc, yc, zc, rc
+!!$    integer :: nbref = 5
 
 
     write(*,*) ""
@@ -158,6 +153,7 @@ contains
 !!$    do ilam = 1,solarvals%nlam
 !!$       !write(*,'(F12.4,ES14.4,ES14.4)') solarvals%lam(ilam), solarvals%flux(ilam), solarvals%sigma(ilam)
 !!$    end do
+    allocate( flux(solarvals%nLam), flux2(solarvals%nLam) )
 
     ! update thin limits
     t_ion_thin = 1.0_dp / (F_ion*sum(solarvals%flux*solarvals%sigma))
@@ -171,163 +167,105 @@ contains
     write(*,'(A40,ES12.4)') "dP_ion_thin", dp_ion_thin
     write(*,*) ""
 
-    ! zero sums
-    flux_avg(:,:,:) = 0.0_dp
-    col_avg(:,:,:) = 0.0_dp
-    counts_avg(:,:,:) = 0
 
-    delx = 2.0*rt/NNX
-    dely = 2.0*rt/NNY
-    delz = 2.0*rt/NNZ
-    delA = dely*delz
-
-    ! start the loop
-!!$    ix = ceiling(NNX/4.0)
-!!$    iy = ceiling(NNY/4.0)
-!!$    iz = ceiling(NNZ/4.0)
-!!$    iz = 132
-
-    do iz = 1,NNZ
-       xyz(3) = (iz-0.5_dp)*delz - rt
-       if (mod(iz,10) == 0) write(*,*) iz
-
-       do iy = 1,NNY
-          xyz(2) = (iy-0.5_dp)*dely - rt
-
-          ! check inside circle
-          if (xyz(2)**2 + xyz(3)**2 < rt**2) then
-             
-             n1 = 0.0_dp
-             n2 = 0.0_dp
-             colN = 0.0_dp
-
-!!$             write(*,'(4ES12.4)') xyz , rt
-!!$             write(*,'(4ES12.4)') sqrt(rt**2-xyz(2)**2-xyz(3)**2) , &
-!!$                  sqrt(rt**2-xyz(2)**2-xyz(3)**2), rt
-!!$             write(*,*) floor( ( rt - sqrt(rt**2-xyz(2)**2-xyz(3)**2) ) / delx), &
-!!$                  ceiling( ( rt + sqrt(rt**2-xyz(2)**2-xyz(3)**2) ) / delx)
-
-             mx1 = floor( ( rt - sqrt(rt**2-xyz(2)**2-xyz(3)**2) ) / delx + 0.5_dp)
-             mx2 = ceiling( ( rt + sqrt(rt**2-xyz(2)**2-xyz(3)**2) ) / delx + 0.5_dp)
-!!$             write(*,'(A,I0,A,I0,A,I0)') "mx from ", mx1, " to ", mx2, ", where NNX = ", NNX
-!!$             stop
-
-             do ix = mx1,mx2
-                xyz(1) = (ix-0.5_dp)*delx - rt
-
-                r = sqrt(sum(xyz(:)**2))
-                xyzs(1) = xyz(3) + R_orbit
-                rs = sqrt(sum(xyzs(:)**2))
-
-                if (r < r_planet) then
-
-                   colN = 1.0e50_dp !huge(1.0_dp)
-                   !write(*,'(3I5,2F7.1,3ES12.3)') -2, -2, -2, r/r_planet, rs/r_planet, &
-                   !     colN, exp(-colN)
-
-                else if (r < r0) then
-                   n1 = n2
-!!$                   indr = locate(tommisol%r, r/r_planet)
-!!$                   n2 = tommisol%n_H(indr)
-                   call interp(tommisol%r, tommisol%n_H, r/R_planet, n2)
-                   colN = colN + 0.5_dp*(n1+n2)*delx
-                   tinv = sum(solarvals%flux*solarvals%sigma*exp(-colN*solarvals%sigma))*(AU/rs)**2
-
-                   !write(*,'(I5,2ES14.3)') indr, n1, n2
-!!$                write(*,'(4I5,2F7.1,3ES12.3)') iz, indr, -1, -1, r/r_planet, rs/r_planet, &
-!!$                     colN, (t_ion_thin*(rs/AU)**2)*tinv !, flux_avg(indr,indt,indp)
-
-                else if (r < rt) then
-                   n1 = n2
-                   call locate_plrtp_index(xyz,r,indr,indt,indp)
-                   n2 = plrtp_n(indr,indt,indp)
-                   
-!!$                   if (colN < 1.0e50_dp) then
-!!$                      colN = colN + 0.5_dp*(n1+n2)*delx
-!!$                      tinv = sum(solarvals%flux*solarvals%sigma*exp(-colN*solarvals%sigma))*(AU/rs)**2
-!!$                      flux_avg(indr,indt,indp) = flux_avg(indr,indt,indp) + tinv
-!!$                      col_avg(indr,indt,indp) = col_avg(indr,indt,indp) + colN
-!!$                      counts_avg(indr,indt,indp) = counts_avg(indr,indt,indp) + 1
-!!$                   else
-!!$                      tinv = 0.0_dp
-!!$                      flux_avg(indr,indt,indp) = 0
-!!$                      col_avg(indr,indt,indp) = col_avg(indr,indt,indp) + colN
-!!$                      counts_avg(indr,indt,indp) = counts_avg(indr,indt,indp) + 1
-!!$                   endif
-
-                   colN = colN + 0.5_dp*(n1+n2)*delx
-                   tinv = sum(solarvals%flux*solarvals%sigma*exp(-colN*solarvals%sigma))*(AU/rs)**2
-                   flux_avg(indr,indt,indp) = flux_avg(indr,indt,indp) + tinv
-                   col_avg(indr,indt,indp) = col_avg(indr,indt,indp) + colN
-                   counts_avg(indr,indt,indp) = counts_avg(indr,indt,indp) + 1
-
-!!$                write(*,'(4I5,2F7.1,3ES12.3)') ix, indr, indt, indp, r/r_planet, xyz(1)/r_planet, &
-!!$                     colN, (t_ion_thin*(rs/AU)**2)*tinv, flux_avg(indr,indt,indp)
-
-                   !else  !r>rt
-                   !write(*,*) 0
-
-                endif
-
-             enddo
-
-          endif
-
+    ! compute stsec_volume
+    do ir = 0, stsec_nr
+       stsec_rb(ir) = stsec_rmin + real(ir,dp)*stsec_delr
+    enddo
+    do ir = 1, stsec_nr
+       do it = 1, stsec_ntheta
+          do ip = 1, stsec_nphi
+             stsec_volume(ir,it,ip) = (stsec_rb(ir)**3-stsec_rb(ir-1)**3) * &
+                  (cos(stsec_thetamin+real(it-1,dp)*stsec_deltheta)-cos(stsec_thetamin+real(it,dp)*stsec_deltheta)) * &
+                  stsec_delphi/3.0_dp
+          enddo
        enddo
     enddo
+    
+!!$    MMR1 = floor((R_orbit-R0-stsec_rmin)/stsec_delr)
+!!$    MMR2 = floor((R_orbit+R0-stsec_rmin)/stsec_delr)
+!!$    MMT1 = floor((pi/2.0_dp-R0/R_orbit-stsec_thetamin)/stsec_deltheta)
+!!$    MMT2 = floor((pi/2.0_dp+R0/R_orbit-stsec_thetamin)/stsec_deltheta)
+!!$    MMP1 = floor((-R0/R_orbit-stsec_phimin)/stsec_delphi)
+!!$    MMP2 = floor(( R0/R_orbit-stsec_phimin)/stsec_delphi)
+!!$
+!!$    do mr = MMR1, MMR2
+!!$       do mt = MMT1, MMT2
+!!$          do mp = MMP1, MMP2
+!!$             rmin = stsec_rmin     + real(mr,dp)*stsec_delr
+!!$             tmin = stsec_thetamin + real(mt,dp)*stsec_deltheta
+!!$             pmin = stsec_phimin   + real(mp,dp)*stsec_delphi
+!!$             dVol = stsec_volume(mr,mt,mp)/real(nbref**3,dp)
+!!$             do ir = 1, nbref
+!!$                do it = 1, nbref
+!!$                   do ip = 1, nbref
+!!$                      
+!!$                      rsc    = rmin + (real(ir,dp)-0.5)*stsec_delr/real(nbref,dp)
+!!$                      thetac = tmin + (real(it,dp)-0.5)*stsec_deltheta/real(nbref,dp)
+!!$                      phic   = pmin + (real(ip,dp)-0.5)*stsec_delphi/real(nbref,dp)
+!!$                      xc = rsc*sin(thetac)*cos(phic) - R_orbit
+!!$                      yc = rsc*sin(thetac)*sin(phic)
+!!$                      zc = rsc*cos(thetac)
+!!$                      rc = sqrt(xc*xc + yc*yc + zc*zc)
+!!$
+!!$                      if (rc < R_planet) then
+!!$                         stsec_volume(mr,mt,mp) = stsec_volume(mr,mt,mp) - dVol
+!!$                      end if
+!!$
+!!$                   end do
+!!$                end do
+!!$             end do
+!!$
+!!$          enddo
+!!$       enddo
+!!$    enddo
 
 
-!!$    ! scale to average (where needed if NNX,NNy,NNz are too small, otherwise possible divide by zero)
-!!$    where (counts_avg > 0)
-!!$       flux_avg = flux_avg/counts_avg
-!!$       col_avg = col_avg/counts_avg
-!!$       t_ion_cell = (1.0_dp/F_ion)/flux_avg
-!!$    elsewhere
-!!$       flux_avg = 0.0_dp
-!!$       col_avg = 0.0_dp
-!!$       t_ion_cell = huge(1.0_dp)
-!!$    endwhere
+    do ip = 1, stsec_nphi
+       do it = 1, stsec_ntheta
 
+          ! initial flux entering section
+          dA = (cos(stsec_thetamin+real(it-1,dp)*stsec_deltheta)-cos(stsec_thetamin+real(it,dp)*stsec_deltheta)) * &
+               stsec_delphi * stsec_rmin**2
+          flux(:) = F_ion * solarvals%flux * (AU/stsec_rmin)**2 * dA
 
-    where (counts_avg > 0)
-       flux_avg = flux_avg/counts_avg
-       col_avg = col_avg/counts_avg
+          ! do ir = 1 step separately (coln is different)
+          ir = 1
+          if (stsec_n(ir,it,ip) > 0) then
+             flux2 = flux * exp( -solarvals%sigma*stsec_n(ir,it,ip)*stsec_delr )
+             flux_avg(ir,it,ip) = sum(flux-flux2)/(stsec_n(ir,it,ip)*stsec_volume(ir,it,ip))
+             flux = flux2
+          else
+             flux_avg(ir,it,ip) = 0.0_dp
+          end if
+
+          col_avg(ir,it,ip) = 0.5_dp*stsec_n(ir,it,ip)*stsec_delr
+
+          ! 
+          do ir = 2  , stsec_nr
+             
+             if (stsec_n(ir,it,ip) > 0) then
+                flux2 = flux * exp( -solarvals%sigma*stsec_n(ir,it,ip)*stsec_delr )
+                flux_avg(ir,it,ip) = sum(flux-flux2)/(stsec_n(ir,it,ip)*stsec_volume(ir,it,ip))
+                flux = flux2
+             else
+                flux_avg(ir,it,ip) = 0.0_dp
+             end if
+
+             col_avg(ir,it,ip) = col_avg(ir-1,it,ip) + 0.5_dp*(stsec_n(ir-1,it,ip)+stsec_n(ir,it,ip))*stsec_delr
+
+          end do
+       end do
+    end do
+
+    where (flux_avg > 0.0_dp)
+       t_ion_cell = 1.0_dp/flux_avg
+       dp_ion_cell = 1.0_dp - exp(-dt/t_ion_cell)
     elsewhere
-       flux_avg = 0.0_dp
-       col_avg = 1.0e50_dp
+       t_ion_cell = 1.0e50_dp
+       dp_ion_cell = 0.0_dp
     end where
-    where (flux_avg > 0)
-       t_ion_cell = (1.0_dp/F_ion)/flux_avg
-       dP_ion_cell = 1.0_dp - exp(-dt/t_ion_cell)
-    elsewhere
-       t_ion_cell = 0.0_dp
-       dP_ion_cell = 0.0_dp
-    end where
-
-!!$    do ir = 1, plrtp_nr
-!!$       do it = 1, plrtp_ntheta
-!!$          do ip = 1, plrtp_nphi
-!!$             if (counts_avg(ir,it,ip) > 0) then
-!!$                flux_avg(ir,it,ip) = flux_avg(ir,it,ip)/real(counts_avg(ir,it,ip),dp)
-!!$                col_avg(ir,it,ip) = col_avg(ir,it,ip)/real(counts_avg(ir,it,ip),dp)
-!!$                t_ion_cell(ir,it,ip) = (1.0_dp/F_ion)/flux_avg(ir,it,ip)
-!!$                dP_ion_cell(ir,it,ip) = 1.0_dp - exp(-dt/t_ion_cell(ir,it,ip))
-!!$             else
-!!$                write(*,*) "shouldnt be here ", ir, it, ip
-!!$                flux_avg(ir,it,ip) = 0.0_dp
-!!$                col_avg(ir,it,ip) = 1.0e50_dp
-!!$                t_ion_cell(ir,it,ip) = 1.0e50_dp
-!!$                dP_ion_cell(ir,it,ip) = 0.0_dp
-!!$             end if
-!!$          end do
-!!$       end do
-!!$    end do
-
-
-!!$    ! compute used quatities
-!!$    t_ion_cell(:,:,:) = (1.0_dp/F_ion)/flux_avg(:,:,:)
-!!$    dP_ion_cell(:,:,:) = 1.0_dp - exp(-dt/t_ion_cell(:,:,:))
-
+    
 
 
   end subroutine update_ionization
@@ -382,9 +320,9 @@ contains
 
     !
     open(unit=300, file = filename_ion)
-    do ir = 1, plrtp_nr
-       do it = 1, plrtp_ntheta
-          do ip = 1, plrtp_nphi
+    do ir = 1, stsec_nr
+       do it = 1, stsec_ntheta
+          do ip = 1, stsec_nphi
              write(300,'(11ES15.7)') t_ion_cell(ir,it,ip), flux_avg(ir,it,ip), col_avg(ir,it,ip)
           enddo
        enddo
