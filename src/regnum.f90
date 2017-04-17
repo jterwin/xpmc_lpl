@@ -62,8 +62,8 @@ module regnum
   !>  \{
   ! 20 / 0.2654, 25 / 0.3275, 30 / 0.3872
   integer, parameter :: stsec_nr = 40
-  integer, parameter :: stsec_ntheta = 40
-  integer, parameter :: stsec_nphi = 40
+  integer, parameter :: stsec_ntheta = 42
+  integer, parameter :: stsec_nphi = 44
 
   real(dp), parameter :: stsec_rmin = R_orbit - 20.0_dp*R_planet
   real(dp), parameter :: stsec_rmax = R_orbit + 20.0_dp*R_planet
@@ -406,7 +406,7 @@ contains
 
     real(dp) :: F, W
     real(dp) :: plrtp_rb(0:plrtp_nr), plrtp_volume(plrtp_nr,plrtp_ntheta,plrtp_nphi)
-    real(dp) :: stsec_rb(0:plrtp_nr), stsec_volume(stsec_nr,stsec_ntheta,stsec_nphi)
+    real(dp) :: stsec_rb(0:stsec_nr), stsec_volume(stsec_nr,stsec_ntheta,stsec_nphi)
     integer :: ir, it, ip, ii
 
     real(dp) :: v(0:staryz_nv), vc(staryz_nv), ltcdf(staryz_nv), flux_vc(staryz_nv)
@@ -418,6 +418,10 @@ contains
     integer :: is, nstep
     real(dp) :: s, s_top, ds, rs, ns, ts, vts
 
+    integer :: MMR1, MMR2, MMT1, MMT2, MMP1, MMP2
+    integer :: mr, mt, mp
+    real(dp) :: rmin, tmin, pmin, rsc, thetac, phic, dVol, temp
+    
     integer :: MMX1, MMX2, MMY1, MMY2, MMZ1, MMZ2
     integer :: mx, my, mz, ix, iy, iz, iv, count
     real(dp) :: xmin, ymin, zmin, xc, yc, zc, r, rc
@@ -429,12 +433,16 @@ contains
     !real(dp) :: xtemp(3), vtemp(3)
     !real(dp) :: dA(staryz_ny, staryz_nz)
 
+    
     integer, parameter :: nbref = 5
+    
+    call ReadTommiSol(tommisol)
+    tommisol%r(1) = 1.0_dp
     
     !
     !
     !
-    write(*,'(A)') "scaling results"
+    write(*,'(5x,A)',advance='no') "scaling results: "
     F = n0*vt0/sqrt(2.0_dp*pi)
     W = F*4*pi*r0**2*dt/N_particles
     !write(*,*) F,W
@@ -443,7 +451,7 @@ contains
     !
     !
     !
-    write(*,'(5x,A)') "plrtp_n, plrtp_v, plrtp_v2, plrtp_T, plrtp_vs"
+    write(*,'(A)',advance='no') "plrtp"
     
     do ir = 0, plrtp_nr
        plrtp_rb(ir) = r0 + real(ir,dp)*plrtp_delr
@@ -472,22 +480,12 @@ contains
     enddo
     plrtp_t(:,:,:,4) = sum(plrtp_t(:,:,:,1:3),dim=4)/3.0_dp
     plrtp_n(:,:,:) = plrtp_n(:,:,:) / plrtp_volume(:,:,:) * W
-    !write(*,'(1000ES10.3)') plrtp_n(:,1,1)
-    !write(*,'(1000ES10.3)') plrtp_t(4,:,1,1)
 
-!!$    ! scale velocity histogram (todo, remove normalization->scale by W)
-!!$    do ir = 1, plrtp_nr
-!!$       do it = 1, plrtp_ntheta
-!!$          do ip = 1, plrtp_nphi
-!!$             if (sum(plrtp_vs(ir,it,ip,:)) .gt. 0.0_dp) then
-!!$                plrtp_vs(ir,it,ip,:) = plrtp_vs(ir,it,ip,:)/sum(plrtp_vs(ir,it,ip,:))
-!!$             endif
-!!$          enddo
-!!$       enddo
-!!$    enddo
-
-
-    ! stsec ???
+    
+    !
+    ! stsec 
+    !
+    write(*,'(A)',advance='no') ", stsec"
     do ir = 0, stsec_nr
        stsec_rb(ir) = stsec_rmin + real(ir,dp)*stsec_delr
     enddo
@@ -500,11 +498,64 @@ contains
           enddo
        enddo
     enddo
-    stsec_n(:,:,:) = stsec_n(:,:,:) / stsec_volume(:,:,:) * W
+    
+    stsec_n(:,:,:) = stsec_n(:,:,:) * W
 
+    MMR1 = floor((R_orbit-R0-stsec_rmin)/stsec_delr)
+    MMR2 = floor((R_orbit+R0-stsec_rmin)/stsec_delr)
+    MMT1 = floor((pi/2.0_dp-R0/R_orbit-stsec_thetamin)/stsec_deltheta)
+    MMT2 = floor((pi/2.0_dp+R0/R_orbit-stsec_thetamin)/stsec_deltheta)
+    MMP1 = floor((-R0/R_orbit-stsec_phimin)/stsec_delphi)
+    MMP2 = floor(( R0/R_orbit-stsec_phimin)/stsec_delphi)
+
+!!$    write(*,*) MMR1, MMR2
+!!$    write(*,*) MMT1, MMT2
+!!$    write(*,*) MMP1, MMP2
+    
+    do mr = MMR1, MMR2
+       do mt = MMT1, MMT2
+          do mp = MMP1, MMP2
+             rmin = stsec_rmin     + real(mr,dp)*stsec_delr
+             tmin = stsec_thetamin + real(mt,dp)*stsec_deltheta
+             pmin = stsec_phimin   + real(mp,dp)*stsec_delphi
+             dVol = stsec_volume(mr,mt,mp)/real(nbref**3,dp)
+             do ir = 1, nbref
+                do it = 1, nbref
+                   do ip = 1, nbref
+                      
+                      rsc    = rmin + (real(ir,dp)-0.5)*stsec_delr/real(nbref,dp)
+                      thetac = tmin + (real(it,dp)-0.5)*stsec_deltheta/real(nbref,dp)
+                      phic   = pmin + (real(ip,dp)-0.5)*stsec_delphi/real(nbref,dp)
+                      xc = rsc*sin(thetac)*cos(phic) - R_orbit
+                      yc = rsc*sin(thetac)*sin(phic)
+                      zc = rsc*cos(thetac)
+                      rc = sqrt(xc*xc + yc*yc + zc*zc)
+
+                      if (rc < R_planet) then
+                         stsec_volume(mr,mt,mp) = stsec_volume(mr,mt,mp) - dVol
+                      elseif (rc < R0 ) then
+                         call interp(tommisol%r, tommisol%n_H, rc/R_planet, temp)
+                         stsec_n(ir,it,ip) = stsec_n(ir,it,ip) + temp*dVol
+                      end if
+
+                   end do
+                end do
+             end do
+
+          enddo
+       enddo
+    enddo
+
+    where (stsec_volume > 0) 
+       stsec_n = stsec_n / stsec_volume
+    elsewhere
+       stsec_n = 0.0_dp
+    end where
     
 
+    !
     ! stop here for quick sims
+    !
     if (all_views .eqv. .true.) then
 
 
@@ -518,10 +569,7 @@ contains
        !
        ! create r_tab, coln_tab of ncol between R_planet and R0
        !
-       write(*,'(5x,A)') "creating r_tab, coln_tab, colnv_tab"
-       
-       call ReadTommiSol(tommisol)
-       tommisol%r(1) = 1.0_dp
+       !write(*,'(A)',advance='no') ", r_tab, coln_tab, colnv_tab"
 
        do ii = 1, N_tab
           r_tab(ii) = R_planet + (R0-R_planet)*real(ii-1,dp)/real(N_tab-1,dp)
@@ -572,7 +620,7 @@ contains
        !
        ! plxyz (add coln between R_planet and R0)
        !
-       write(*,'(5x,A)') "plxyz_colnxy, plxyz_colnyz, plxyz_colnxz"
+       write(*,'(A)',advance='no') ", plxyz"
 
        plxyz_colnxy(:,:) = plxyz_colnxy(:,:) * (W/plxyz_delx/plxyz_dely)
        plxyz_colnyz(:,:) = plxyz_colnyz(:,:) * (W/plxyz_dely/plxyz_delz)
@@ -677,15 +725,15 @@ contains
        !
        ! staryz 
        !
-       write(*,'(5x,A)') "staryz_coln, staryz_colnv"
+       write(*,'(A)',advance='no') ", staryz"
        
        staryz_coln(:,:)    = staryz_coln(:,:) * (W/staryz_dely/staryz_delz)
        staryz_colnv(:,:,:) = staryz_colnv(:,:,:) * (W/staryz_dely/staryz_delz/staryz_delv)
 
-       MMY1 = floor(-(r0+staryz_ymin)/staryz_dely)
-       MMY2 = floor( (r0-staryz_ymin)/staryz_dely)
-       MMZ1 = floor(-(r0+staryz_zmin)/staryz_delz)
-       MMZ2 = floor( (r0-staryz_zmin)/staryz_delz)
+       MMY1 = max(0, floor(-(r0+staryz_ymin)/staryz_dely))
+       MMY2 = min(staryz_ny-1, floor( (r0-staryz_ymin)/staryz_dely))
+       MMZ1 = max(0, floor(-(r0+staryz_zmin)/staryz_delz))
+       MMZ2 = min(staryz_nz-1, floor( (r0-staryz_zmin)/staryz_delz))
 
        ! fix staryz_coln
        do my = MMY1, MMY2
@@ -726,8 +774,7 @@ contains
           end do
        end do
 
-
-       write(*,'(5x,A)') "staryz_colnvb, "
+       ! colnvb
        do iv = 1, staryz_nv
           forall(it=1:staryz_nv) ltcdf(it) = (atan((v(it)-vc(iv))/gamma_v) - atan((v(it-1)-vc(iv))/gamma_v))/pi
           !write(*,*) iv, sum(ltcdf)
@@ -738,7 +785,7 @@ contains
           end do
        enddo
 
-       write(*,'(5x,A)') "da, "
+       ! da
        do my = 1,staryz_ny
           do mz = 1,staryz_nz
              ymin = staryz_ymin + my*staryz_dely
@@ -758,13 +805,13 @@ contains
           end do
        end do
 
-       write(*,'(5x,A)') "staryz_trans, staryz_transb"
+       !write(*,'(5x,A)') "staryz_trans, staryz_transb"
        do iv = 1, staryz_nv
           staryz_trans_v(iv) = sum( exp(-sigma_v0*staryz_colnv(iv,:,:))*staryz_dA(:,:) )
           staryz_trans_vb(iv) = sum( exp(-sigma_v0*staryz_colnvb(iv,:,:))*staryz_dA )
        end do
 
-       write(*,'(5x,A)') "staryz_tau_v, staryz_tau_vb"
+       !write(*,'(5x,A)') "staryz_tau_v, staryz_tau_vb"
        do iy = 1, staryz_ny
           do iz = 1, staryz_nz
              staryz_tau_v(iy,iz) = -log(sum(exp(-sigma_v0*staryz_colnv(:,iy,iz)*flux_vc))/sum(flux_vc))
@@ -780,7 +827,7 @@ contains
        !
        ! startran
        !
-       write(*,'(5x,A)') "startran_coln, startran_colnv"
+       write(*,'(A)',advance='no') ", startran"
        
        startran_coln(:,:,:) = startran_coln(:,:,:) * (W/startran_dely/startran_delz)
        startran_colnv(:,:,:,:) = startran_colnv(:,:,:,:) * (W/startran_dely/startran_delz)
@@ -839,7 +886,7 @@ contains
                 end do
              end do
           enddo
-          write(*,*) sum(temp_colnvb(:,:,:))/sum(startran_colnv(:,:,:,it))
+          !write(*,*) sum(temp_colnvb(:,:,:))/sum(startran_colnv(:,:,:,it))
 
           !write(*,'(5x,A)') "da, "
           do my = 1,startran_ny
@@ -863,7 +910,7 @@ contains
                 startran_dA(my,mz,it) = count/real(nbref*nbref,dp)*startran_dely*startran_delz/(pi*R_star**2)
              end do
           end do
-          write(*,*) sum( startran_dA(:,:,it) )
+          !write(*,*) sum( startran_dA(:,:,it) )
 
           !write(*,'(5x,A)') "startran_trans, startran_transb"
           do iv = 1, startran_nv
@@ -881,22 +928,9 @@ contains
 
        end do
 
-
-!!$    ! scale velocity histogram to be normalized
-!!$    do ir = 1,nr
-!!$       do it = 1,ntheta
-!!$          do ip = 1,nphi
-!!$             do ii = 1,3
-!!$                res_hist_vi(ir,it,ip,ii,:) = res_hist_vi(ir,it,ip,ii,:) & 
-!!$                     / (sum(res_hist_vi(ir,it,ip,ii,:))*delv)
-!!$             enddo
-!!$!             res_hist_v(:,:,:, ir,it,ip) = res_hist_v(:,:,:, ir,it,ip) &
-!!$!                  / (sum(res_hist_v(:,:,:, ir,it,ip))*delv**3)
-!!$          enddo
-!!$       enddo
-!!$    enddo
-
     end if
+
+    write(*,*) ""
 
   end subroutine scale_results
 
@@ -1029,15 +1063,12 @@ contains
              x(2) = xs(2)
              x(3) = xs(3)
              r = sqrt(x(1)*x(1) + x(2)*x(2) + x(3)*x(3))
-             !write(*,*) xs(:)/r_planet, rs/r_planet
-             !write(*,*) x(:)/r_planet, r/r_planet
              r = r/R_planet
-             if (r <= r0/r_planet) then
-                stsec_n(ir,it,ip) = 0.0_dp
+             if (r <= tommisol%r(1)) then
+                stsec_n(ir,it,ip) = 1.0e50_dp
              elseif (r <= tommisol%r(tommisol%nlev)) then
                 call interp(tommisol%r, tommisol%n_H, r, temp)
                 stsec_n(ir,it,ip) = temp
-                write(*,*) ir, it, ip, temp
              else
                 temp = tommisol%n_H(tommisol%nlev)*(tommisol%r(tommisol%nlev)/r)**2
                 stsec_n(ir,it,ip) = temp
