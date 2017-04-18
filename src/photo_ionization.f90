@@ -136,12 +136,17 @@ contains
     real(dp), allocatable :: flux(:), flux2(:)
 
     real(dp) :: stsec_rb(0:stsec_nr), stsec_volume(stsec_nr,stsec_ntheta,stsec_nphi)
-    
-!!$    integer :: MMR1, MMR2, MMT1, MMT2, MMP1, MMP2
-!!$    integer :: mr, mt, mp
-!!$    real(dp) :: rmin, tmin, pmin, rsc, thetac, phic, dVol, temp, xc, yc, zc, rc
-!!$    integer :: nbref = 5
 
+    real(dp) :: geom_ext(stsec_nr,stsec_ntheta,stsec_nphi)
+    
+    
+    integer :: MMR1, MMR2, MMT1, MMT2, MMP1, MMP2
+    integer :: mr, mt, mp
+    real(dp) :: rmin, tmin, pmin, rsc, thetac, phic, xc, yc, zc, rc
+    integer :: acount
+    integer, parameter :: nbref = 10
+
+    
 
     write(*,*) ""
     write(*,*) "updating ionization rate"
@@ -181,79 +186,94 @@ contains
           enddo
        enddo
     enddo
+
+
+    ! compute geom_ext (extinction due to planet
+    MMR1 = floor((R_orbit-R0-stsec_rmin)/stsec_delr)
+    MMR2 = floor((R_orbit-stsec_rmin)/stsec_delr)
+    MMT1 = floor((pi/2.0_dp-R0/R_orbit-stsec_thetamin)/stsec_deltheta)
+    MMT2 = floor((pi/2.0_dp+R0/R_orbit-stsec_thetamin)/stsec_deltheta)
+    MMP1 = floor((-R0/R_orbit-stsec_phimin)/stsec_delphi)
+    MMP2 = floor(( R0/R_orbit-stsec_phimin)/stsec_delphi)
+
+    geom_ext(:,:,:) = 1.0_dp
     
-!!$    MMR1 = floor((R_orbit-R0-stsec_rmin)/stsec_delr)
-!!$    MMR2 = floor((R_orbit+R0-stsec_rmin)/stsec_delr)
-!!$    MMT1 = floor((pi/2.0_dp-R0/R_orbit-stsec_thetamin)/stsec_deltheta)
-!!$    MMT2 = floor((pi/2.0_dp+R0/R_orbit-stsec_thetamin)/stsec_deltheta)
-!!$    MMP1 = floor((-R0/R_orbit-stsec_phimin)/stsec_delphi)
-!!$    MMP2 = floor(( R0/R_orbit-stsec_phimin)/stsec_delphi)
-!!$
-!!$    do mr = MMR1, MMR2
-!!$       do mt = MMT1, MMT2
-!!$          do mp = MMP1, MMP2
-!!$             rmin = stsec_rmin     + real(mr,dp)*stsec_delr
-!!$             tmin = stsec_thetamin + real(mt,dp)*stsec_deltheta
-!!$             pmin = stsec_phimin   + real(mp,dp)*stsec_delphi
-!!$             dVol = stsec_volume(mr,mt,mp)/real(nbref**3,dp)
-!!$             do ir = 1, nbref
-!!$                do it = 1, nbref
-!!$                   do ip = 1, nbref
-!!$                      
-!!$                      rsc    = rmin + (real(ir,dp)-0.5)*stsec_delr/real(nbref,dp)
-!!$                      thetac = tmin + (real(it,dp)-0.5)*stsec_deltheta/real(nbref,dp)
-!!$                      phic   = pmin + (real(ip,dp)-0.5)*stsec_delphi/real(nbref,dp)
-!!$                      xc = rsc*sin(thetac)*cos(phic) - R_orbit
-!!$                      yc = rsc*sin(thetac)*sin(phic)
-!!$                      zc = rsc*cos(thetac)
-!!$                      rc = sqrt(xc*xc + yc*yc + zc*zc)
-!!$
-!!$                      if (rc < R_planet) then
-!!$                         stsec_volume(mr,mt,mp) = stsec_volume(mr,mt,mp) - dVol
-!!$                      end if
-!!$
-!!$                   end do
-!!$                end do
-!!$             end do
-!!$
-!!$          enddo
-!!$       enddo
-!!$    enddo
+    do mp = MMP1, MMP2
+       do mt = MMT1, MMT2
+          do mr = MMR1, MMR2
+             rmin = stsec_rmin + real(mr-1,dp)*stsec_delr
+             tmin = stsec_thetamin + real(mt-1,dp)*stsec_deltheta
+             pmin = stsec_phimin   + real(mp-1,dp)*stsec_delphi
+             acount = 0
+             do it = 1, nbref
+                do ip = 1, nbref
+                   rsc    = min(rmin + stsec_delr/real(nbref,dp), R_orbit)
+                   thetac = tmin + (real(it,dp)-0.5)*stsec_deltheta/real(nbref,dp)
+                   phic   = pmin + (real(ip,dp)-0.5)*stsec_delphi/real(nbref,dp)
+                   xc = rsc*sin(thetac)*cos(phic) - R_orbit
+                   yc = rsc*sin(thetac)*sin(phic)
+                   zc = rsc*cos(thetac)
+                   if (xc**2+yc**2+zc**2 > R_planet**2) then
+                      acount = acount + 1
+                   end if
+                   
+                end do
+             end do
+             
+             geom_ext(mr,mt,mp) = real(acount)/nbref**2
+             !write(*,*) mp,mt,mr, acount, geom_ext(mr,mt,mp)
+             
+          end do
+       end do
+    end do
+
+    do mr = MMR2+1, stsec_nr
+       geom_ext(mr,:,:) = geom_ext(MMR2,:,:)
+    end do
+       
+    !stop "testing done"
 
 
+
+    ! compute flux, t_ion, dp_ion
     do ip = 1, stsec_nphi
        do it = 1, stsec_ntheta
 
-          ! initial flux entering section
-          dA = (cos(stsec_thetamin+real(it-1,dp)*stsec_deltheta)-cos(stsec_thetamin+real(it,dp)*stsec_deltheta)) * &
-               stsec_delphi * stsec_rmin**2
-          flux(:) = F_ion * solarvals%flux * (AU/stsec_rmin)**2 * dA
+
+          flux(:) = F_ion * solarvals%flux
 
           ! do ir = 1 step separately (coln is different)
           ir = 1
-          if (stsec_n(ir,it,ip) > 0) then
-             flux2 = flux * exp( -solarvals%sigma*stsec_n(ir,it,ip)*stsec_delr )
-             flux_avg(ir,it,ip) = sum(flux-flux2)/(stsec_n(ir,it,ip)*stsec_volume(ir,it,ip))
-             flux = flux2
-          else
-             flux_avg(ir,it,ip) = 0.0_dp
-          end if
 
+          rc = stsec_rmin + (real(ir,dp)-0.5_dp)*stsec_delr
           col_avg(ir,it,ip) = 0.5_dp*stsec_n(ir,it,ip)*stsec_delr
+          flux_avg(ir,it,ip) = sum( flux * solarvals%sigma * exp(-solarvals%sigma*col_avg(ir,it,ip)) ) &
+               * (AU/rc)**2
+          t_ion_cell(ir,it,ip) = 1.0_dp/flux_avg(ir,it,ip)
+          dp_ion_cell(ir,it,ip) = 1.0_dp - exp(-dt/t_ion_cell(ir,it,ip))
 
           ! 
-          do ir = 2  , stsec_nr
-             
-             if (stsec_n(ir,it,ip) > 0) then
-                flux2 = flux * exp( -solarvals%sigma*stsec_n(ir,it,ip)*stsec_delr )
-                flux_avg(ir,it,ip) = sum(flux-flux2)/(stsec_n(ir,it,ip)*stsec_volume(ir,it,ip))
-                flux = flux2
+          do ir = 2 , stsec_nr
+
+             if (geom_ext(ir,it,ip) > 0.0_dp) then
+                
+                rc = stsec_rmin + (real(ir,dp)-0.5_dp)*stsec_delr
+                col_avg(ir,it,ip) = col_avg(ir-1,it,ip) &
+                     + 0.5_dp*(stsec_n(ir-1,it,ip)+stsec_n(ir,it,ip))*stsec_delr
+                flux_avg(ir,it,ip) = sum( flux * solarvals%sigma * exp(-solarvals%sigma*col_avg(ir,it,ip)) ) &
+                     * (AU/rc)**2 !* geom_ext(ir,it,ip)
+                t_ion_cell(ir,it,ip) = 1.0_dp/flux_avg(ir,it,ip)
+                dp_ion_cell(ir,it,ip) = 1.0_dp - exp(-dt/t_ion_cell(ir,it,ip))
+
              else
+
+                col_avg(ir,it,ip) = 1.0e50_dp
                 flux_avg(ir,it,ip) = 0.0_dp
+                t_ion_cell(ir,it,ip) = 1.0e50_dp
+                dp_ion_cell(ir,it,ip) = 0.0_dp
+
              end if
-
-             col_avg(ir,it,ip) = col_avg(ir-1,it,ip) + 0.5_dp*(stsec_n(ir-1,it,ip)+stsec_n(ir,it,ip))*stsec_delr
-
+                          
           end do
        end do
     end do
@@ -265,6 +285,51 @@ contains
        t_ion_cell = 1.0e50_dp
        dp_ion_cell = 0.0_dp
     end where
+
+!!$    do ip = 1, stsec_nphi
+!!$       do it = 1, stsec_ntheta
+!!$
+!!$          ! initial flux entering section
+!!$          dA = (cos(stsec_thetamin+real(it-1,dp)*stsec_deltheta)-cos(stsec_thetamin+real(it,dp)*stsec_deltheta)) * &
+!!$               stsec_delphi * stsec_rmin**2
+!!$          flux(:) = F_ion * solarvals%flux * (AU/stsec_rmin)**2 * dA
+!!$
+!!$          ! do ir = 1 step separately (coln is different)
+!!$          ir = 1
+!!$          if (stsec_n(ir,it,ip) > 0) then
+!!$             flux2 = flux * exp( -solarvals%sigma*stsec_n(ir,it,ip)*stsec_delr )
+!!$             flux_avg(ir,it,ip) = sum(flux-flux2)/(stsec_n(ir,it,ip)*stsec_volume(ir,it,ip))
+!!$             flux = flux2
+!!$          else
+!!$             flux_avg(ir,it,ip) = 0.0_dp
+!!$          end if
+!!$
+!!$          col_avg(ir,it,ip) = 0.5_dp*stsec_n(ir,it,ip)*stsec_delr
+!!$
+!!$          ! 
+!!$          do ir = 2  , stsec_nr
+!!$             
+!!$             if (stsec_n(ir,it,ip) > 0) then
+!!$                flux2 = flux * exp( -solarvals%sigma*stsec_n(ir,it,ip)*stsec_delr )
+!!$                flux_avg(ir,it,ip) = sum(flux-flux2)/(stsec_n(ir,it,ip)*stsec_volume(ir,it,ip))
+!!$                flux = flux2
+!!$             else
+!!$                flux_avg(ir,it,ip) = 0.0_dp
+!!$             end if
+!!$
+!!$             col_avg(ir,it,ip) = col_avg(ir-1,it,ip) + 0.5_dp*(stsec_n(ir-1,it,ip)+stsec_n(ir,it,ip))*stsec_delr
+!!$             flux = flux*geom_ext(ir,it,ip)
+!!$          end do
+!!$       end do
+!!$    end do
+!!$
+!!$    where (flux_avg > 0.0_dp)
+!!$       t_ion_cell = 1.0_dp/flux_avg
+!!$       dp_ion_cell = 1.0_dp - exp(-dt/t_ion_cell)
+!!$    elsewhere
+!!$       t_ion_cell = 1.0e50_dp
+!!$       dp_ion_cell = 0.0_dp
+!!$    end where
     
 
 

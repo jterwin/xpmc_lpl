@@ -181,7 +181,7 @@ def plot_stsec_nxy(filename, groupname, save_figures=False):
     fig, ax = plt.subplots()
     val_masked = np.ma.masked_where(den < 1.0e9, den)
     pc = ax.pcolormesh(x, y, val_masked,
-                           norm=LogNorm(vmin=1.0e8, vmax=1e15, clip=True))
+                           norm=LogNorm(vmin=1.0e8, vmax=1e15))
     
     cb = fig.colorbar(pc, ax=ax, extend='min')
     #cb.set_label('$m^{-3}$')
@@ -217,11 +217,13 @@ def plot_ionization(filename, groupname, save_figures=False):
         g = f[groupname]
         
         R_planet = g.attrs['R_planet']
+        R_orbit = g.attrs['R_orbit']/R_planet
         
         r = g['stsec/r'][:]/R_planet
         phi = g['stsec/phi'][:]
 
-        nt = np.floor( (len(g['stsec/theta'])-1)/2.0 )
+        nt = int((len(g['stsec/theta'])-1)/2.0 )
+        print(nt)
         
         col_avg  = g['photo_ion/col_avg'][:,nt,:]
         flux_avg = g['photo_ion/flux_avg'][:,nt,:]
@@ -232,28 +234,40 @@ def plot_ionization(filename, groupname, save_figures=False):
     rmesh, pmesh = np.meshgrid(r, phi)
     x = rmesh*np.cos(pmesh)
     y = rmesh*np.sin(pmesh)
+
+    Rm = r[-1]
     
     fig, axs = plt.subplots(2, 2, sharex=True, sharey=True)
-    
+
+    # coln
     pc = axs[0,0].pcolormesh(x, y, col_avg*1.26e-22,
                                  norm=LogNorm(vmin=1e-2, vmax=4, clip=False), cmap='Blues')
+    axs[0,0].add_patch(patches.Circle((R_orbit,0), 1.0, facecolor='#08306b'))
+    axs[0,0].add_patch(patches.Polygon(((R_orbit,-1.0),(Rm,-1.0*Rm/R_orbit),(Rm,1.0*Rm/R_orbit),(R_orbit,1.0)), facecolor='#08306b'))
     fig.colorbar(pc, ax=axs[0,0], extend='max')
     axs[0,0].set_title('tau-avg in x-y plane')
 
+    # flux
     pc = axs[0,1].pcolormesh(x, y, flux_avg,
-                                 norm=LogNorm(vmin=1e-6), cmap='Blues_r')
+                                 norm=LogNorm(vmin=1e-6), cmap='Blues')
+    axs[0,1].add_patch(patches.Circle((R_orbit,0.0), 1.0, facecolor='white'))
+    axs[0,1].add_patch(patches.Polygon(((R_orbit,-1.0),(Rm,-1.0*Rm/R_orbit),(Rm,1.0*Rm/R_orbit),(R_orbit,1.0)), facecolor='white'))
     cb = fig.colorbar(pc, ax=axs[0,1], extend='min')
     cb.ax.set_title('$\gamma$ s$^{-1}$')
     axs[0,1].set_title('flux-avg in x-y plane')
 
+    # t_ion
     pc = axs[1,0].pcolormesh(x, y, t_ion,
                                  norm=LogNorm(vmin=1e3, vmax=1e5, clip=True), cmap='Blues')
     cb = fig.colorbar(pc, ax=axs[1,0], extend='max')
     cb.ax.set_title('s')
     axs[1,0].set_title('t-ion in x-y plane')
 
+    # dp_ion
     pc = axs[1,1].pcolormesh(x, y, dp_ion,
                                  norm=Normalize(vmin=0, vmax=dp_ion.max(), clip=True), cmap='Blues')
+    axs[1,1].add_patch(patches.Circle((R_orbit,0.0), 1.0, facecolor='white'))
+    axs[1,1].add_patch(patches.Polygon(((R_orbit,-1.0),(Rm,-1.0*Rm/R_orbit),(Rm,1.0*Rm/R_orbit),(R_orbit,1.0)), facecolor='white'))
     fig.colorbar(pc, ax=axs[1,1], extend='min')
     axs[1,1].set_title('dp-ion in x-y plane')
 

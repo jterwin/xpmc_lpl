@@ -38,32 +38,15 @@ module regnum
   real(dp) :: plrtp_v2(plrtp_nr,plrtp_ntheta,plrtp_nphi,3)   !< MC result for v^2
   real(dp) :: plrtp_t(plrtp_nr,plrtp_ntheta,plrtp_nphi,4)    !< MC result for temperature
 
-
-!!$  ! velocity histograms by cell
-!!$  integer, parameter :: plrtp_nvs = 40
-!!$
-!!$  real(dp), parameter :: plrtp_vsmax = 10.0_dp*vt0
-!!$  real(dp), parameter :: plrtp_vsmin = -10.0_dp*vt0
-!!$  real(dp), parameter :: plrtp_delvs = (plrtp_vsmax-plrtp_vsmin)/plrtp_nvs
-!!$
-!!$  integer :: plrtp_sums_vs(plrtp_nr,plrtp_ntheta,plrtp_nphi,plrtp_nvs)    
-!!$  real(dp) :: plrtp_vs(plrtp_nr,plrtp_ntheta,plrtp_nphi,plrtp_nvs)       !< MC result for vs histogram in spherical cells 
-
-!!$  integer :: sums_hist_vi(nr,ntheta,nphi,3,nv)
-!!$  !integer :: sums_hist_v(nv, nv, nv, nr,ntheta,nphi)
-!!$
-!!$  real(dp) :: res_hist_vi(nr,ntheta,nphi,3,nv)
-!!$  !real(dp) :: res_hist_v(nv, nv, nr,ntheta,nphi)
-
   !>  \}
 
   
   !>  \defgroup stsec Conical cross section from star in r, theta, phi
   !>  \{
   ! 20 / 0.2654, 25 / 0.3275, 30 / 0.3872
-  integer, parameter :: stsec_nr = 40
-  integer, parameter :: stsec_ntheta = 42
-  integer, parameter :: stsec_nphi = 44
+  integer, parameter :: stsec_nr = 80
+  integer, parameter :: stsec_ntheta = 80
+  integer, parameter :: stsec_nphi = 80
 
   real(dp), parameter :: stsec_rmin = R_orbit - 20.0_dp*R_planet
   real(dp), parameter :: stsec_rmax = R_orbit + 20.0_dp*R_planet
@@ -418,6 +401,7 @@ contains
     integer :: is, nstep
     real(dp) :: s, s_top, ds, rs, ns, ts, vts
 
+    integer, parameter :: nbref =10
     integer :: MMR1, MMR2, MMT1, MMT2, MMP1, MMP2
     integer :: mr, mt, mp
     real(dp) :: rmin, tmin, pmin, rsc, thetac, phic, dVol, temp
@@ -429,12 +413,7 @@ contains
 
     real(dp) :: temp_colnvb(startran_nv, startran_ny, startran_nz)
     
-    !real(dp) :: xtemp(3)
-    !real(dp) :: xtemp(3), vtemp(3)
-    !real(dp) :: dA(staryz_ny, staryz_nz)
 
-    
-    integer, parameter :: nbref = 5
     
     call ReadTommiSol(tommisol)
     tommisol%r(1) = 1.0_dp
@@ -519,6 +498,7 @@ contains
              tmin = stsec_thetamin + real(mt,dp)*stsec_deltheta
              pmin = stsec_phimin   + real(mp,dp)*stsec_delphi
              dVol = stsec_volume(mr,mt,mp)/real(nbref**3,dp)
+             !write(*,*) mr, mt, mp, stsec_volume(mr,mt,mp), dVol
              do ir = 1, nbref
                 do it = 1, nbref
                    do ip = 1, nbref
@@ -541,16 +521,34 @@ contains
                    end do
                 end do
              end do
-
+             !write(*,*) stsec_volume(mr,mt,mp)
           enddo
        enddo
     enddo
 
-    where (stsec_volume > 0) 
+    dVol = stsec_volume(1,1,1)/(nbref**3)
+    !write(*,*) dVol
+    
+    where (stsec_volume > dVol) 
        stsec_n = stsec_n / stsec_volume
     elsewhere
-       stsec_n = 0.0_dp
+       stsec_n = 1.0e50_dp
     end where
+
+!!$    do ip = 1, stsec_nphi
+!!$       do it = 1, stsec_ntheta
+!!$          do ir = 1, stsec_nr
+!!$             write(*,*) ir, it, ip, stsec_volume(ir,it,ip)
+!!$             if (stsec_volume(ir,it,ip) > dVol) then
+!!$                stsec_n(ir,it,ip) = stsec_n(ir,it,ip) / stsec_volume(ir,it,ip)
+!!$             else
+!!$                write(*,*) "here"
+!!$                stsec_n(ir,it,ip) = 1.0e50_dp
+!!$             end if
+!!$          end do
+!!$       end do
+!!$    end do
+
     
 
     !
