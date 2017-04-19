@@ -78,7 +78,7 @@ endif
 
 
 # compiled objects
-OBJ = $(addprefix $(SRCDIR)/, alea.o constants.o ExtFiles.o fascis.o params.o photo_ionization.o regnum.o subs.o hdf5_utils.o $(MAINO))
+OBJ = $(addprefix $(SRCDIR)/, alea.o constants.o ExtFiles.o fascis.o params.o photo_ionization.o photo_pressure.o regnum.o subs.o hdf5_utils.o $(MAINO))
 
 
 gnu intel mpi_gnu mpi_intel: $(EXE)
@@ -93,6 +93,7 @@ $(SRCDIR)/fascis.o: $(addprefix $(SRCDIR)/, alea.o constants.o params.o subs.o)
 $(SRCDIR)/hdf5_utils.o: $(addprefix $(SRCDIR)/, constants.o)
 $(SRCDIR)/params.o: $(addprefix $(SRCDIR)/, constants.o)
 $(SRCDIR)/photo_ionization.o: $(addprefix $(SRCDIR)/, constants.o ExtFiles.o params.o regnum.o subs.o)
+$(SRCDIR)/photo_pressure.o: $(addprefix $(SRCDIR)/, constants.o ExtFiles.o params.o regnum.o subs.o)
 $(SRCDIR)/regnum.o: $(addprefix $(SRCDIR)/, constants.o ExtFiles.o params.o subs.o hdf5_utils.o)
 $(SRCDIR)/subs.o: $(addprefix $(SRCDIR)/, constants.o)
 $(SRCDIR)/main.o: $(addprefix $(SRCDIR)/, constants.o params.o alea.o regnum.o photo_ionization.o hdf5_utils.o)

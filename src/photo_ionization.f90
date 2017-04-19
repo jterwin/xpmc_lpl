@@ -63,43 +63,43 @@ contains
   end function is_ionized
 
 
-  !
-  !> \brief initial ionization
-  !
-  subroutine init_ionization()
-
-    use constants, ONLY: c_0, AU
-    use params, ONLY: F_ion, dt, R_orbit
-    use ExtFiles, only: UVstruct, ReadUVstruct
-
-    !real(dp), parameter :: lam_min = 0.0_dp, lam_max = 95.0_dp
-
-    integer :: ilam
-    type(uvstruct) :: solarvals
-
-    ! read in some external data sets
-    call ReadUVstruct(solarvals)
-    do ilam = 1,solarvals%nlam
-       solarvals%sigma(ilam) = h2_xsec(c_0/solarvals%lam(ilam)*1.0d9)*1e-4
-    end do
-
-
-
-
-    t_ion_thin = 1.0_dp / (F_ion*sum(solarvals%flux*solarvals%sigma))
-    dP_ion_thin = 1.0_dp - exp(-dt/t_ion_thin)
-
-    write(*,*) ""
-    write(*,'(A30,ES12.4)') "average ionization cross section", sum(solarvals%sigma)/solarvals%nLam
-    write(*,'(A30,ES12.4)') "avearage photon flux", sum(solarvals%flux)
-    write(*,'(A30,ES12.4)') "t_ion_thin (at 1 Au)", t_ion_thin
-    write(*,'(A30,ES12.4)') "dP_ion_thin", dp_ion_thin
-    write(*,*) ""
-
-    t_ion_cell(:,:,:) = t_ion_thin*(AU/R_orbit)**2
-
-
-  end subroutine init_ionization
+!!$  !
+!!$  !> \brief initial ionization
+!!$  !
+!!$  subroutine init_ionization()
+!!$
+!!$    use constants, ONLY: c_0, AU
+!!$    use params, ONLY: F_ion, dt, R_orbit
+!!$    use ExtFiles, only: UVstruct, ReadUVstruct
+!!$
+!!$    !real(dp), parameter :: lam_min = 0.0_dp, lam_max = 95.0_dp
+!!$
+!!$    integer :: ilam
+!!$    type(uvstruct) :: solarvals
+!!$
+!!$    ! read in some external data sets
+!!$    call ReadUVstruct(solarvals)
+!!$    do ilam = 1,solarvals%nlam
+!!$       solarvals%sigma(ilam) = h2_xsec(c_0/solarvals%lam(ilam)*1.0d9)*1e-4
+!!$    end do
+!!$
+!!$
+!!$
+!!$
+!!$    t_ion_thin = 1.0_dp / (F_ion*sum(solarvals%flux*solarvals%sigma))
+!!$    dP_ion_thin = 1.0_dp - exp(-dt/t_ion_thin)
+!!$
+!!$    write(*,*) ""
+!!$    write(*,'(A30,ES12.4)') "average ionization cross section", sum(solarvals%sigma)/solarvals%nLam
+!!$    write(*,'(A30,ES12.4)') "avearage photon flux", sum(solarvals%flux)
+!!$    write(*,'(A30,ES12.4)') "t_ion_thin (at 1 Au)", t_ion_thin
+!!$    write(*,'(A30,ES12.4)') "dP_ion_thin", dp_ion_thin
+!!$    write(*,*) ""
+!!$
+!!$    t_ion_cell(:,:,:) = t_ion_thin*(AU/R_orbit)**2
+!!$
+!!$
+!!$  end subroutine init_ionization
 
 
   !
@@ -119,16 +119,19 @@ contains
   !
   subroutine update_ionization()
 
-    use constants, ONLY: AU, c_0, pi
+    use constants, ONLY: AU, c_0, pi, hplnk, eV, E0
     use params, ONLY: r_planet, r0, rt, r_orbit, F_ion, dt
     use regnum, ONLY: locate_stsec_index, stsec_n, stsec_rmin, stsec_thetamin, stsec_phimin, &
          stsec_delr, stsec_deltheta, stsec_delphi
 
-    use ExtFiles, only: UVstruct, ReadUVstruct, Sol1Dstruct, ReadTommiSol
-    use subs, only: interp
-    
+    use ExtFiles, only: UVstruct, ReadUV_bins
+    use subs, only: interp, gauleg
+
+    integer, parameter :: nLam = 92
+    integer :: il
+    real(dp) :: lambda(0:nLam), sig_gl(5), lam_gl(5), w_gl(5)
     type(uvstruct) :: solarvals
-    type(Sol1Dstruct) :: tommisol
+    !type(Sol1Dstruct) :: tommisol
 
     integer :: ir, it, ip
 
@@ -151,14 +154,26 @@ contains
     write(*,*) ""
     write(*,*) "updating ionization rate"
 
-    ! read in some external data sets
-    call ReadUVstruct(solarvals)
-    solarvals%sigma(:) = h2_xsec(c_0/solarvals%lam(:)*1.0d9)
-    call ReadTommiSol(tommisol)
-!!$    do ilam = 1,solarvals%nlam
-!!$       !write(*,'(F12.4,ES14.4,ES14.4)') solarvals%lam(ilam), solarvals%flux(ilam), solarvals%sigma(ilam)
-!!$    end do
+    ! compute lambda and get flux
+    do il = 0, nLam-1
+       lambda(il) = real(il,dp)*1e-9
+    enddo
+    lambda(92) = hplnk*c_0/(E0*ev)
+    call ReadUV_bins(lambda, solarvals)
+
+    ! compute sigma (
+    do il = 1, nLam
+       call gauleg(lambda(il-1), lambda(il), lam_gl, w_gl)
+       solarvals%sigma(il) = sum(h2_xsec(c_0/lam_gl)*w_gl)/(lambda(il)-lambda(il-1))
+    end do
+    
+    do il = 1,solarvals%nlam
+       write(*,'(F12.4,ES14.4,ES14.4)') solarvals%lam(il)/1e-9, solarvals%flux(il), solarvals%sigma(il)
+    end do
     allocate( flux(solarvals%nLam), flux2(solarvals%nLam) )
+       
+
+    !call ReadTommiSol(tommisol)
 
     ! update thin limits
     t_ion_thin = 1.0_dp / (F_ion*sum(solarvals%flux*solarvals%sigma))

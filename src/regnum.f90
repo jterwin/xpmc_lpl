@@ -62,8 +62,19 @@ module regnum
   integer  :: stsec_sums_n(stsec_nr, stsec_ntheta, stsec_nphi)
   real(dp) :: stsec_n(stsec_nr, stsec_ntheta, stsec_nphi)
 
-!!$  integer  :: stsec_sums_nv(stsec_nv, stsec_nr, stsec_nphi, stsec_nphi)
-!!$  real(dp) :: stsec_nv(stsec_nv, stsec_nr, stsec_nphi, stsec_nphi)
+  
+!!$  integer, parameter  :: stsec_nv   = 60
+!!$  real(dp), parameter :: stsec_delv = 12330.3387_dp/2.0_dp    ! 0.05 Angstrom / 2
+!!$  real(dp), parameter :: stsec_vmax = 30.0_dp*stsec_delv
+!!$  real(dp), parameter :: stsec_vmin = -30.0_dp*stsec_delv
+
+  integer, parameter  :: stsec_nv   = 31
+  real(dp), parameter :: stsec_delv = 12330.3387_dp    ! 0.05 Angstrom / 2
+  real(dp), parameter :: stsec_vmax = 15.5_dp*stsec_delv
+  real(dp), parameter :: stsec_vmin = -15.5_dp*stsec_delv
+  
+  integer  :: stsec_sums_nvx(stsec_nv, stsec_nr, stsec_nphi, stsec_nphi)
+  real(dp) :: stsec_nvx(stsec_nv, stsec_nr, stsec_nphi, stsec_nphi)
 
   !> \}
 
@@ -317,7 +328,8 @@ contains
 
              rtemp = sqrt(xtemp(1)**2+xtemp(2)**2+xtemp(3)**2)
              !vxtemp = (xtemp(1)*(sqrt(rtemp**2-xtemp(3)**2)*v(1)-xtemp(3)*v(3))/rtemp-xtemp(2)*v(2))/rtemp
-             vxtemp = (xtemp(1)*v(1)-xtemp(2)*v(2)-xtemp(3)*v(3))/rtemp
+             !vxtemp = (xtemp(1)*v(1)-xtemp(2)*v(2)-xtemp(3)*v(3))/rtemp
+             vxtemp = (v(1)*startran_xpos(it)-v(2)*startran_ypos(it)-v(3)*startran_zpos(it))/R_orbit
              if ( (vxtemp > startran_vmin) .and. (vxtemp < startran_vmax) ) then
                 indv = ceiling((vxtemp - startran_vmin)/startran_delv)
                 startran_sums_colnv(indv,indy,indz,it) = startran_sums_colnv(indv,indy,indz,it) + 1
@@ -355,7 +367,8 @@ contains
     plrtp_v2(:,:,:,:) = plrtp_v2(:,:,:,:) + plrtp_sums_v2(:,:,:,:)*weight
 !!$    plrtp_vs(:,:,:,:) = plrtp_vs(:,:,:,:) + real(plrtp_sums_vs(:,:,:,:), dp)*weight
 
-    stsec_n(:,:,:)    = stsec_n(:,:,:)    + real(stsec_sums_n(:,:,:),dp)*weight
+    stsec_n(:,:,:)     = stsec_n(:,:,:)     + real(stsec_sums_n(:,:,:),dp)*weight
+    stsec_nvx(:,:,:,:) = stsec_nvx(:,:,:,:) + real(stsec_sums_nvx(:,:,:,:),dp)*weight
 
     
     ! stop here for quick sims
@@ -479,7 +492,11 @@ contains
     enddo
     
     stsec_n(:,:,:) = stsec_n(:,:,:) * W
-
+    do iv = 1, stsec_nv
+       stsec_nvx(iv,:,:,:) = stsec_nvx(iv,:,:,:) * W / stsec_volume(:,:,:) / stsec_delv
+    end do
+    
+    
     MMR1 = floor((R_orbit-R0-stsec_rmin)/stsec_delr)
     MMR2 = floor((R_orbit+R0-stsec_rmin)/stsec_delr)
     MMT1 = floor((pi/2.0_dp-R0/R_orbit-stsec_thetamin)/stsec_deltheta)
@@ -535,19 +552,6 @@ contains
        stsec_n = 1.0e50_dp
     end where
 
-!!$    do ip = 1, stsec_nphi
-!!$       do it = 1, stsec_ntheta
-!!$          do ir = 1, stsec_nr
-!!$             write(*,*) ir, it, ip, stsec_volume(ir,it,ip)
-!!$             if (stsec_volume(ir,it,ip) > dVol) then
-!!$                stsec_n(ir,it,ip) = stsec_n(ir,it,ip) / stsec_volume(ir,it,ip)
-!!$             else
-!!$                write(*,*) "here"
-!!$                stsec_n(ir,it,ip) = 1.0e50_dp
-!!$             end if
-!!$          end do
-!!$       end do
-!!$    end do
 
     
 
@@ -562,13 +566,10 @@ contains
        forall(iv = 1:staryz_nv) vc(iv) = staryz_vmin + (real(iv,dp)-0.5_dp)*staryz_delv
        flux_vc(:) = 1.0_dp  !< \todo
 
-       !write(*,'(A,100F6.2)') "vc = ", vc/vt0
        
        !
        ! create r_tab, coln_tab of ncol between R_planet and R0
        !
-       !write(*,'(A)',advance='no') ", r_tab, coln_tab, colnv_tab"
-
        do ii = 1, N_tab
           r_tab(ii) = R_planet + (R0-R_planet)*real(ii-1,dp)/real(N_tab-1,dp)
           coln_tab(ii) = 0.0_dp
@@ -1020,11 +1021,13 @@ contains
 
     use ExtFiles, only: Sol1Dstruct, ReadTommiSol
     use subs, only: interp
+    use constants, only: rkb, amu
 
     type(Sol1Dstruct) :: tommisol
     
-    real(dp) :: x(3), r, xs(3), rs, theta, phi, temp
-    integer :: ir, it, ip
+    real(dp) :: x(3), r, xs(3), rs, theta, phi
+    real(dp) :: ntemp, ttemp, vt, vc(stsec_nv)
+    integer :: ir, it, ip, iv
 
     !
     call zero_sums()
@@ -1036,20 +1039,26 @@ contains
     do ir = 1, plrtp_nr
        r = (r0 + real(ir-1,dp)*plrtp_delr)/R_planet
        if (r <= tommisol%r(tommisol%nlev)) then
-          call interp(tommisol%r, tommisol%n_H, r, temp)
-          plrtp_n(ir,:,:) = temp
-          call interp(tommisol%r, tommisol%T, r, temp)
-          plrtp_t(ir,:,:,:) = temp
+          call interp(tommisol%r, tommisol%n_H, r, ntemp)
+          plrtp_n(ir,:,:) = ntemp
+          call interp(tommisol%r, tommisol%T, r, ttemp)
+          plrtp_t(ir,:,:,:) = ttemp
        else
-          temp = tommisol%n_H(tommisol%nlev)*(tommisol%r(tommisol%nlev)/r)**2
-          plrtp_n(ir,:,:) = temp
-          temp = tommisol%T(tommisol%nlev)*(tommisol%r(tommisol%nlev)/r)
-          plrtp_t(ir,:,:,:) = temp
+          ntemp = tommisol%n_H(tommisol%nlev)*(tommisol%r(tommisol%nlev)/r)**2
+          plrtp_n(ir,:,:) = ntemp
+          ttemp = tommisol%T(tommisol%nlev)*(tommisol%r(tommisol%nlev)/r)
+          plrtp_t(ir,:,:,:) = ttemp
        end if
     end do
 
+    !
+    do iv = 1, stsec_nv
+       vc(iv) = stsec_vmin + (real(iv,dp)-0.5_dp)*stsec_delv
+    end do
+    
+    !
     do ir = 1, stsec_nr
-       rs = stsec_rmin + (real(ir,dp)-1.0_dp)*stsec_delr
+       rs = stsec_rmin + (real(ir,dp)-0.5_dp)*stsec_delr
        do it = 1, stsec_ntheta
           theta = stsec_thetamin + (real(it,dp)-0.5_dp)*stsec_deltheta
           do ip = 1, stsec_nphi
@@ -1064,12 +1073,27 @@ contains
              r = r/R_planet
              if (r <= tommisol%r(1)) then
                 stsec_n(ir,it,ip) = 1.0e50_dp
+                
+                ttemp = tommisol%T(1)
+                vt = sqrt(rkb*ttemp/amu)
+                stsec_nvx(:,ir,it,ip) = stsec_n(ir,it,ip)*(vt/sqrt(2.0_dp*pi))*exp(-0.5_dp*(vc/vt)**2)
+                
              elseif (r <= tommisol%r(tommisol%nlev)) then
-                call interp(tommisol%r, tommisol%n_H, r, temp)
-                stsec_n(ir,it,ip) = temp
+                call interp(tommisol%r, tommisol%n_H, r, ntemp)
+                stsec_n(ir,it,ip) = ntemp
+                
+                call interp(tommisol%r, tommisol%T, r, ttemp)
+                vt = sqrt(rkb*ttemp/amu)
+                stsec_nvx(:,ir,it,ip) = stsec_n(ir,it,ip)*(vt/sqrt(2.0_dp*pi))*exp(-0.5_dp*(vc/vt)**2)
+                
              else
-                temp = tommisol%n_H(tommisol%nlev)*(tommisol%r(tommisol%nlev)/r)**2
-                stsec_n(ir,it,ip) = temp
+                ntemp = tommisol%n_H(tommisol%nlev)*(tommisol%r(tommisol%nlev)/r)**2
+                stsec_n(ir,it,ip) = ntemp
+                
+                ttemp = tommisol%T(tommisol%nlev)
+                vt = sqrt(rkb*ttemp/amu)
+                stsec_nvx(:,ir,it,ip) = stsec_n(ir,it,ip)*(vt/sqrt(2.0_dp*pi))*exp(-0.5_dp*(vc/vt)**2)
+                
              end if
           end do
        end do
@@ -1733,6 +1757,7 @@ contains
 !!$    plrtp_sums_vs(:,:,:,:) = 0
 
     stsec_sums_n(:,:,:) = 0
+    stsec_sums_nvx(:,:,:,:) = 0
 
     plxyz_sums_colnxy(:,:) = 0
     plxyz_sums_colnyz(:,:) = 0
@@ -1758,6 +1783,7 @@ contains
 !!$    plrtp_vi(:,:,:,:,:) = 0.0_dp
 
     stsec_n(:,:,:) = 0.0_dp
+    stsec_nvx(:,:,:,:) = 0.0_dp
     
     plxyz_colnxy(:,:) = 0.0_dp
     plxyz_colnyz(:,:) = 0.0_dp

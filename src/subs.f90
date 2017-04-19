@@ -203,6 +203,55 @@ contains
   end subroutine interp
 
 
+  !>
+  !> \brief Computes quadrature points and weights for Guass-Legendre quadrature method
+  !>
+  !>  Given the lower and upper limits of integration x1 and x2, and given n, this routine
+  !>  returns arrays x and w of length n, containg the abscissas and weights of the Gauss-Legendre
+  !>  N-point quadrature formula.
+  !>
+  subroutine gauleg(x1, x2, x, w)
+
+    use constants, only: pi
+
+    real(dp), intent(in) :: x1, x2
+    real(dp), intent(out), dimension(:) :: x, w
+
+    real(dp), parameter :: eps = 3.e-14_dp
+    integer :: n, m, i, j
+    real(dp) :: xm, xl, z, p1, p2, p3, pp, z1
+
+    n = size(x)
+    m = (n+1)/2
+    xm = 0.5_dp*(x2+x1)
+    xl = 0.5_dp*(x2-x1)
+
+    do i = 1, m
+       z = cos(pi*(i-0.25_dp)/(n+0.5_dp))
+       z1 = x1
+       pp = 1.0_dp   ! stop warning message
+       do while (abs(z-z1) > eps)
+          p1 = 1.0_dp
+          p2 = 0.0_dp
+          do j = 1, n
+             p3 = p2
+             p2 = p1
+             p1 = (((((2.0_dp * j) - 1.0_dp) * z) * p2) - ((j - 1.0_dp) * p3)) / j
+          end do
+          pp = (n * ((z * p1) - p2)) / ((z * z) - 1.0_dp)
+          z1 = z
+          z = z1 - (p1 / pp)
+       enddo
+       x(i) = xm - (xl * z)
+       x((n + 1) - i) = xm + (xl * z)
+       w(i) = (2.0_dp * xl) / (((1.0_dp - (z * z)) * pp) * pp)
+       w((n + 1) - i) = w(i)
+    end do
+
+    return
+  end subroutine gauleg
+
+
 
   !
   ! read_txt_array: reads text file and return array

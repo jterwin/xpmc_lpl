@@ -8,6 +8,7 @@ program xpmc
   use alea, only: init_alea
   use regnum, only: init_regnum, scale_results, write_results, read_results, sim_tommi
   use photo_ionization, only: update_ionization, write_ionization
+  use photo_pressure, only: update_photo_pressure
 
   implicit none
 
@@ -65,11 +66,14 @@ program xpmc
   call init_regnum()
   
   call print_stuff_init()
-  !call init_ionization()
 
   ! init solution and forces
   call read_results(infile)
+
   call update_ionization()
+  call update_photo_pressure()
+
+  !stop "testing" 
 
   !
   !
@@ -148,7 +152,7 @@ subroutine print_stuff_init()
     write(*,*) ""
     write(*,"(5x,A,I2,A)") "Using ",nstep_vdf, " vdf bins" 
     do i = 1, nstep_vdf
-       write(*,"(2F10.4,ES12.4)") x_vdf(i), r_vdf(i), w_vdf(i)
+       write(*,"(2F10.4,ES12.4)") x_vdf(i), x_vdf(i+1), w_vdf(i)
     enddo
     !write(*,*) 1.0_dp-sum(w_vdf(1:nstep_vdf))
 
