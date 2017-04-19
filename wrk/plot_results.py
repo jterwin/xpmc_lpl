@@ -242,16 +242,16 @@ def plot_ionization(filename, groupname, save_figures=False):
     # coln
     pc = axs[0,0].pcolormesh(x, y, col_avg*1.26e-22,
                                  norm=LogNorm(vmin=1e-2, vmax=4, clip=False), cmap='Blues')
-    axs[0,0].add_patch(patches.Circle((R_orbit,0), 1.0, facecolor='#08306b'))
-    axs[0,0].add_patch(patches.Polygon(((R_orbit,-1.0),(Rm,-1.0*Rm/R_orbit),(Rm,1.0*Rm/R_orbit),(R_orbit,1.0)), facecolor='#08306b'))
+    #axs[0,0].add_patch(patches.Circle((R_orbit,0), 1.0, facecolor='#08306b'))
+    #axs[0,0].add_patch(patches.Polygon(((R_orbit,-1.0),(Rm,-1.0*Rm/R_orbit),(Rm,1.0*Rm/R_orbit),(R_orbit,1.0)), facecolor='#08306b'))
     fig.colorbar(pc, ax=axs[0,0], extend='max')
     axs[0,0].set_title('tau-avg in x-y plane')
 
     # flux
     pc = axs[0,1].pcolormesh(x, y, flux_avg,
                                  norm=LogNorm(vmin=1e-6), cmap='Blues')
-    axs[0,1].add_patch(patches.Circle((R_orbit,0.0), 1.0, facecolor='white'))
-    axs[0,1].add_patch(patches.Polygon(((R_orbit,-1.0),(Rm,-1.0*Rm/R_orbit),(Rm,1.0*Rm/R_orbit),(R_orbit,1.0)), facecolor='white'))
+    #axs[0,1].add_patch(patches.Circle((R_orbit,0.0), 1.0, facecolor='white'))
+    #axs[0,1].add_patch(patches.Polygon(((R_orbit,-1.0),(Rm,-1.0*Rm/R_orbit),(Rm,1.0*Rm/R_orbit),(R_orbit,1.0)), facecolor='white'))
     cb = fig.colorbar(pc, ax=axs[0,1], extend='min')
     cb.ax.set_title('$\gamma$ s$^{-1}$')
     axs[0,1].set_title('flux-avg in x-y plane')
@@ -266,8 +266,8 @@ def plot_ionization(filename, groupname, save_figures=False):
     # dp_ion
     pc = axs[1,1].pcolormesh(x, y, dp_ion,
                                  norm=Normalize(vmin=0, vmax=dp_ion.max(), clip=True), cmap='Blues')
-    axs[1,1].add_patch(patches.Circle((R_orbit,0.0), 1.0, facecolor='white'))
-    axs[1,1].add_patch(patches.Polygon(((R_orbit,-1.0),(Rm,-1.0*Rm/R_orbit),(Rm,1.0*Rm/R_orbit),(R_orbit,1.0)), facecolor='white'))
+    #axs[1,1].add_patch(patches.Circle((R_orbit,0.0), 1.0, facecolor='white'))
+    #axs[1,1].add_patch(patches.Polygon(((R_orbit,-1.0),(Rm,-1.0*Rm/R_orbit),(Rm,1.0*Rm/R_orbit),(R_orbit,1.0)), facecolor='white'))
     fig.colorbar(pc, ax=axs[1,1], extend='min')
     axs[1,1].set_title('dp-ion in x-y plane')
 

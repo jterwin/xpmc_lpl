@@ -256,23 +256,27 @@ contains
 
     ! plrtp view
     if (r > r0 .and. r < rt) then
+       
        call locate_plrtp_index(x, r, indr, indt, indp)
        plrtp_sums_n(indr,indt,indp)    = plrtp_sums_n(indr,indt,indp) + 1
        
        vtemp = Vxyz_to_Vrtp(v,x)
        plrtp_sums_v(indr,indt,indp,:)  = plrtp_sums_v(indr,indt,indp,:) + vtemp
        plrtp_sums_v2(indr,indt,indp,:) = plrtp_sums_v2(indr,indt,indp,:) + vtemp**2
-!!$       ! velocity histograms (todo: can this be fixed)
-!!$       indv = ceiling((dot_product(v,xs)/rs-plrtp_vsmin)/plrtp_delvs)
-!!$       if (indv >= 1 .and. indv <= plrtp_nvs) then
-!!$          plrtp_sums_vs(indr,indt,indp,indv) = plrtp_sums_vs(indr,indt,indp,indv) + 1
-!!$       endif
+
     endif
     
     ! stsec view
     call locate_stsec_index(xs, rs, indr, indt, indp)
     if ( (indr > 0) .and. (indt > 0) .and. (indp > 0) ) then
+       
        stsec_sums_n(indr,indt,indp) = stsec_sums_n(indr,indt,indp) + 1
+
+       if ( (v(1) > stsec_vmin) .and. (v(1) < stsec_vmax) ) then
+          indv = floor( (v(1)-stsec_vmin)/stsec_delv )
+          stsec_sums_nvx(indv,indr,indt,indp) = stsec_sums_nvx(indv,indr,indt,indp) + 1
+       end if
+       
     end if
 
     ! stop here for quick sims
@@ -529,10 +533,10 @@ contains
                       rc = sqrt(xc*xc + yc*yc + zc*zc)
 
                       if (rc < R_planet) then
-                         stsec_volume(mr,mt,mp) = stsec_volume(mr,mt,mp) - dVol
+                         stsec_volume(mr+1,mt+1,mp+1) = stsec_volume(mr+1,mt+1,mp+1) - dVol
                       elseif (rc < R0 ) then
                          call interp(tommisol%r, tommisol%n_H, rc/R_planet, temp)
-                         stsec_n(ir,it,ip) = stsec_n(ir,it,ip) + temp*dVol
+                         stsec_n(mr+1,mt+1,mp+1) = stsec_n(mr+1,mt+1,mp+1) + temp*dVol
                       end if
 
                    end do
