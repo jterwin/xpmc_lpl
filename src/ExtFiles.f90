@@ -59,7 +59,7 @@ contains
     integer :: ib, lb1, lb2
     
     nbins = size(lam_edges) - 1
-    write(*,*) nbins
+!!$    write(*,*) nbins
 
     vals%nLam = nbins
     allocate(vals%lam(nbins), vals%flux(nbins), vals%sigma(nbins))

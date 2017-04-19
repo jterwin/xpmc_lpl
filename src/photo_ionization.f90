@@ -117,7 +117,7 @@ contains
   !>  \todo
   !>   - check for IEEE_INVALID_FLAG IEEE_DIVIDE_BY_ZERO
   !
-  subroutine update_ionization()
+  subroutine update_photo_ionization()
 
     use constants, ONLY: AU, c_0, pi, hplnk, eV, E0
     use params, ONLY: r_planet, r0, rt, r_orbit, F_ion, dt
@@ -131,12 +131,10 @@ contains
     integer :: il
     real(dp) :: lambda(0:nLam), sig_gl(5), lam_gl(5), w_gl(5)
     type(uvstruct) :: solarvals
-    !type(Sol1Dstruct) :: tommisol
 
     integer :: ir, it, ip
 
     real(dp) :: dA, x(3), r, theta, phi
-    real(dp), allocatable :: flux(:), flux2(:)
 
     real(dp) :: stsec_rb(0:stsec_nr), stsec_volume(stsec_nr,stsec_ntheta,stsec_nphi)
 
@@ -161,19 +159,16 @@ contains
     lambda(92) = hplnk*c_0/(E0*ev)
     call ReadUV_bins(lambda, solarvals)
 
-    ! compute sigma (
+    ! compute sigma (using gaussian quadrature)
     do il = 1, nLam
        call gauleg(lambda(il-1), lambda(il), lam_gl, w_gl)
        solarvals%sigma(il) = sum(h2_xsec(c_0/lam_gl)*w_gl)/(lambda(il)-lambda(il-1))
     end do
     
-    do il = 1,solarvals%nlam
-       write(*,'(F12.4,ES14.4,ES14.4)') solarvals%lam(il)/1e-9, solarvals%flux(il), solarvals%sigma(il)
-    end do
-    allocate( flux(solarvals%nLam), flux2(solarvals%nLam) )
+!!$    do il = 1,solarvals%nlam
+!!$       write(*,'(F12.4,ES14.4,ES14.4)') solarvals%lam(il)/1e-9, solarvals%flux(il), solarvals%sigma(il)
+!!$    end do
        
-
-    !call ReadTommiSol(tommisol)
 
     ! update thin limits
     t_ion_thin = 1.0_dp / (F_ion*sum(solarvals%flux*solarvals%sigma))
@@ -245,25 +240,20 @@ contains
     do mr = MMR2+1, stsec_nr
        geom_ext(mr,:,:) = geom_ext(MMR2,:,:)
     end do
-       
-    !stop "testing done"
-
+    
 
 
     ! compute flux, t_ion, dp_ion
     do ip = 1, stsec_nphi
        do it = 1, stsec_ntheta
 
-
-          flux(:) = F_ion * solarvals%flux
-
           ! do ir = 1 step separately (coln is different)
           ir = 1
 
           rc = stsec_rmin + (real(ir,dp)-0.5_dp)*stsec_delr
           col_avg(ir,it,ip) = 0.5_dp*stsec_n(ir,it,ip)*stsec_delr
-          flux_avg(ir,it,ip) = sum( flux * solarvals%sigma * exp(-solarvals%sigma*col_avg(ir,it,ip)) ) &
-               * (AU/rc)**2
+          flux_avg(ir,it,ip) = sum( F_ion * solarvals%flux * solarvals%sigma &
+               * exp(-solarvals%sigma*col_avg(ir,it,ip)) ) * (AU/rc)**2
           t_ion_cell(ir,it,ip) = 1.0_dp/flux_avg(ir,it,ip)
           dp_ion_cell(ir,it,ip) = 1.0_dp - exp(-dt/t_ion_cell(ir,it,ip))
 
@@ -275,8 +265,8 @@ contains
                 rc = stsec_rmin + (real(ir,dp)-0.5_dp)*stsec_delr
                 col_avg(ir,it,ip) = col_avg(ir-1,it,ip) &
                      + 0.5_dp*(stsec_n(ir-1,it,ip)+stsec_n(ir,it,ip))*stsec_delr
-                flux_avg(ir,it,ip) = sum( flux * solarvals%sigma * exp(-solarvals%sigma*col_avg(ir,it,ip)) ) &
-                     * (AU/rc)**2 !* geom_ext(ir,it,ip)
+                flux_avg(ir,it,ip) = sum( F_ion * solarvals%flux * solarvals%sigma &
+                     * exp(-solarvals%sigma*col_avg(ir,it,ip)) ) * (AU/rc)**2 !* geom_ext(ir,it,ip)
                 t_ion_cell(ir,it,ip) = 1.0_dp/flux_avg(ir,it,ip)
                 dp_ion_cell(ir,it,ip) = 1.0_dp - exp(-dt/t_ion_cell(ir,it,ip))
 
@@ -293,13 +283,13 @@ contains
        end do
     end do
 
-    where (flux_avg > 0.0_dp)
-       t_ion_cell = 1.0_dp/flux_avg
-       dp_ion_cell = 1.0_dp - exp(-dt/t_ion_cell)
-    elsewhere
-       t_ion_cell = 1.0e50_dp
-       dp_ion_cell = 0.0_dp
-    end where
+!!$    where (flux_avg > 0.0_dp)
+!!$       t_ion_cell = 1.0_dp/flux_avg
+!!$       dp_ion_cell = 1.0_dp - exp(-dt/t_ion_cell)
+!!$    elsewhere
+!!$       t_ion_cell = 1.0e50_dp
+!!$       dp_ion_cell = 0.0_dp
+!!$    end where
 
 !!$    do ip = 1, stsec_nphi
 !!$       do it = 1, stsec_ntheta
@@ -348,7 +338,7 @@ contains
     
 
 
-  end subroutine update_ionization
+  end subroutine update_photo_ionization
 
 
 
@@ -362,7 +352,7 @@ contains
   !
   !>  \brief writes ionization arrays to file
   !
-  subroutine write_ionization(filename, groupname)
+  subroutine write_photo_ionization(filename, groupname)
 
     character(len=*), intent(in) :: filename   !< the filename    
     character(len=*), intent(in) :: groupname  !< optional subgroup within hdf file
@@ -373,13 +363,13 @@ contains
 
     if (filename((len-2):len) == ".h5") then
 
-       call write_ionization_hdf(filename, groupname)
+       call write_photo_ionization_hdf(filename, groupname)
 
     else if (filename((len-3):len) == ".txt") then
-       call write_ionization_txt(filename)
+       call write_photo_ionization_txt(filename)
     end if
 
-  end subroutine write_ionization
+  end subroutine write_photo_ionization
 
 
   !
@@ -387,7 +377,7 @@ contains
   !
   !>  columns are t_ion_cell, flux_avg, col_avg
   !
-  subroutine write_ionization_txt(filename)
+  subroutine write_photo_ionization_txt(filename)
 
     character(len=*), intent(in) :: filename   !< the filename 
 
@@ -409,13 +399,13 @@ contains
     enddo
     close(UNIT=300)
 
-  end subroutine write_ionization_txt
+  end subroutine write_photo_ionization_txt
 
 
   !
   !>  \brief write ionization to hdf5 file
   !
-  subroutine write_ionization_hdf(filename, groupname)
+  subroutine write_photo_ionization_hdf(filename, groupname)
 
     use hdf5_utils
 
@@ -468,7 +458,7 @@ contains
     ! close file
     call hdf_close_file(file_id)
   
-  end subroutine write_ionization_hdf
+  end subroutine write_photo_ionization_hdf
 
   
 !!$ ****************************************************************************

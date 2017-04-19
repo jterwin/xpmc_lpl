@@ -7,7 +7,7 @@ program xpmc
   use params, only: N_particles, dt, F_ion
   use alea, only: init_alea
   use regnum, only: init_regnum, scale_results, write_results, read_results, sim_tommi
-  use photo_ionization, only: update_ionization, write_ionization
+  use photo_ionization, only: update_photo_ionization, write_photo_ionization
   use photo_pressure, only: update_photo_pressure
 
   implicit none
@@ -70,7 +70,7 @@ program xpmc
   ! init solution and forces
   call read_results(infile)
 
-  call update_ionization()
+  call update_photo_ionization()
   call update_photo_pressure()
 
   !stop "testing" 
@@ -80,7 +80,7 @@ program xpmc
   call init_hdf_file(outfile)
   all_views = .false.
   call write_results(outfile, 'init', all_views)
-  call write_ionization(outfile, 'init')
+  call write_photo_ionization(outfile, 'init')
 
   ! do intermediate iterations
   all_views = .false.
@@ -93,12 +93,12 @@ program xpmc
      
      !
      call scale_results(all_views)
-     call update_ionization()
+     call update_photo_ionization()
      
      !
      write(itername,'(A,I0.2)') "iter_", ni
      call write_results(outfile, itername, all_views)
-     call write_ionization(outfile, itername)
+     call write_photo_ionization(outfile, itername)
      
   end do
   
@@ -118,7 +118,7 @@ program xpmc
   
   !
   call write_results(outfile, 'final', all_views)
-  call write_ionization(outfile, 'final')
+  call write_photo_ionization(outfile, 'final')
   
   !
   stop
