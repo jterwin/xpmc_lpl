@@ -89,7 +89,7 @@ $(EXE): $(OBJ)
 
 $(SRCDIR)/alea.o: $(addprefix $(SRCDIR)/, constants.o)
 $(SRCDIR)/ExtFiles.o: $(addprefix $(SRCDIR)/, constants.o subs.o)
-$(SRCDIR)/fascis.o: $(addprefix $(SRCDIR)/, alea.o constants.o params.o subs.o)
+$(SRCDIR)/fascis.o: $(addprefix $(SRCDIR)/, alea.o constants.o params.o subs.o photo_pressure.o)
 $(SRCDIR)/hdf5_utils.o: $(addprefix $(SRCDIR)/, constants.o)
 $(SRCDIR)/params.o: $(addprefix $(SRCDIR)/, constants.o)
 $(SRCDIR)/photo_ionization.o: $(addprefix $(SRCDIR)/, constants.o ExtFiles.o params.o regnum.o subs.o)

@@ -386,7 +386,7 @@ contains
 
     !
     filename_ion = filename(1:len_trim(filename)) // "_photoion.txt"
-    write(*,*) "writing photoionization to text file: " // trim(filename_ion)
+    write(*,*) "writing photo_ionization to text file: " // trim(filename_ion)
 
     !
     open(unit=300, file = filename_ion)
@@ -416,9 +416,9 @@ contains
 
     ! 
     if (len_trim(groupname) > 0) then
-       write(*,*) "writing ionization to hdf file " // trim(filename) // "/" // trim(groupname)
+       write(*,*) "writing photo_ionization to hdf file " // trim(filename) // "/" // trim(groupname)
     else
-       write(*,*) "writing ionization to hdf file " // trim(filename)
+       write(*,*) "writing photo_ionization to hdf file " // trim(filename)
     end if
 
     ! open file

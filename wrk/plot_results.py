@@ -165,6 +165,7 @@ def plot_stsec_nxy(filename, groupname, save_figures=False):
         g = f[groupname]
         
         R_planet = g.attrs['R_planet']
+        R_orbit = g.attrs['R_orbit']/R_planet
         
         r = g['stsec/r'][:]/R_planet
         phi = g['stsec/phi'][:]
@@ -178,10 +179,14 @@ def plot_stsec_nxy(filename, groupname, save_figures=False):
     x = rmesh*np.cos(pmesh)
     y = rmesh*np.sin(pmesh)
     
-    fig, ax = plt.subplots()
+    #fig, ax = plt.subplots()
+    fig, ax = plt.subplots(figsize=(5,5))
     val_masked = np.ma.masked_where(den < 1.0e9, den)
     pc = ax.pcolormesh(x, y, val_masked,
-                           norm=LogNorm(vmin=1.0e8, vmax=1e15))
+                           norm=LogNorm(vmax=1e15))
+
+    
+    ax.add_patch(patches.Circle((R_orbit,0), 1.0, facecolor='gray'))
     
     cb = fig.colorbar(pc, ax=ax, extend='min')
     #cb.set_label('$m^{-3}$')
@@ -190,6 +195,8 @@ def plot_stsec_nxy(filename, groupname, save_figures=False):
     ax.set_title('Density in xy plane')
     ax.set_xlabel('$x$/$R_p$')
     ax.set_ylabel('$y$/$R_p$')
+    
+    ax.axis('equal')
 
     if save_figures:
         print('saving images/stsec_nxy')
@@ -197,7 +204,7 @@ def plot_stsec_nxy(filename, groupname, save_figures=False):
 
         
         
-def plot_ionization(filename, groupname, save_figures=False):
+def plot_photo_ion(filename, groupname, save_figures=False):
     """ Plots the ionization rates in the xy plane.
 
     Contour plot of ``photo_ion/col_avg``, ``photo_ion/flux_avg``, 
@@ -236,45 +243,138 @@ def plot_ionization(filename, groupname, save_figures=False):
     y = rmesh*np.sin(pmesh)
 
     Rm = r[-1]
+
+    if False:
+        fig, axs = plt.subplots(2, 2, sharex=True, sharey=True)
+
+        # coln
+        pc = axs[0,0].pcolormesh(x, y, col_avg*1.26e-22,
+                                     norm=LogNorm(vmin=1e-2, vmax=4, clip=False), cmap='Blues')
+        #axs[0,0].add_patch(patches.Circle((R_orbit,0), 1.0, facecolor='#08306b'))
+        #axs[0,0].add_patch(patches.Polygon(((R_orbit,-1.0),(Rm,-1.0*Rm/R_orbit),(Rm,1.0*Rm/R_orbit),(R_orbit,1.0)), facecolor='#08306b'))
+        fig.colorbar(pc, ax=axs[0,0], extend='max')
+        axs[0,0].set_title('tau-avg in x-y plane')
+
+        # flux
+        pc = axs[0,1].pcolormesh(x, y, flux_avg,
+                                     norm=LogNorm(vmin=1e-6), cmap='Blues')
+        #axs[0,1].add_patch(patches.Circle((R_orbit,0.0), 1.0, facecolor='white'))
+        #axs[0,1].add_patch(patches.Polygon(((R_orbit,-1.0),(Rm,-1.0*Rm/R_orbit),(Rm,1.0*Rm/R_orbit),(R_orbit,1.0)), facecolor='white'))
+        cb = fig.colorbar(pc, ax=axs[0,1], extend='min')
+        cb.ax.set_title('$\gamma$ s$^{-1}$')
+        axs[0,1].set_title('flux-avg in x-y plane')
+
+        # t_ion
+        pc = axs[1,0].pcolormesh(x, y, t_ion,
+                                     norm=LogNorm(vmin=1e3, vmax=1e5, clip=True), cmap='Blues')
+        cb = fig.colorbar(pc, ax=axs[1,0], extend='max')
+        cb.ax.set_title('s')
+        axs[1,0].set_title('t-ion in x-y plane')
+
+        # dp_ion
+        pc = axs[1,1].pcolormesh(x, y, dp_ion,
+                                     norm=Normalize(vmin=0, vmax=dp_ion.max(), clip=True), cmap='Blues')
+        #axs[1,1].add_patch(patches.Circle((R_orbit,0.0), 1.0, facecolor='white'))
+        #axs[1,1].add_patch(patches.Polygon(((R_orbit,-1.0),(Rm,-1.0*Rm/R_orbit),(Rm,1.0*Rm/R_orbit),(R_orbit,1.0)), facecolor='white'))
+        fig.colorbar(pc, ax=axs[1,1], extend='min')
+        axs[1,1].set_title('dp-ion in x-y plane')
+
+    if True:
+
+        fig, ax = plt.subplots(figsize=(5,5))
+
+        pc = ax.pcolormesh(x, y, flux_avg, norm=LogNorm(vmin=1e-6), cmap='Blues')
+        cb = fig.colorbar(pc, extend='min')
+        cb.ax.set_title('$\gamma$ s$^{-1}$')
+        ax.set_title('Photo-ionization')
+        ax.axis('equal')
     
-    fig, axs = plt.subplots(2, 2, sharex=True, sharey=True)
-
-    # coln
-    pc = axs[0,0].pcolormesh(x, y, col_avg*1.26e-22,
-                                 norm=LogNorm(vmin=1e-2, vmax=4, clip=False), cmap='Blues')
-    #axs[0,0].add_patch(patches.Circle((R_orbit,0), 1.0, facecolor='#08306b'))
-    #axs[0,0].add_patch(patches.Polygon(((R_orbit,-1.0),(Rm,-1.0*Rm/R_orbit),(Rm,1.0*Rm/R_orbit),(R_orbit,1.0)), facecolor='#08306b'))
-    fig.colorbar(pc, ax=axs[0,0], extend='max')
-    axs[0,0].set_title('tau-avg in x-y plane')
-
-    # flux
-    pc = axs[0,1].pcolormesh(x, y, flux_avg,
-                                 norm=LogNorm(vmin=1e-6), cmap='Blues')
-    #axs[0,1].add_patch(patches.Circle((R_orbit,0.0), 1.0, facecolor='white'))
-    #axs[0,1].add_patch(patches.Polygon(((R_orbit,-1.0),(Rm,-1.0*Rm/R_orbit),(Rm,1.0*Rm/R_orbit),(R_orbit,1.0)), facecolor='white'))
-    cb = fig.colorbar(pc, ax=axs[0,1], extend='min')
-    cb.ax.set_title('$\gamma$ s$^{-1}$')
-    axs[0,1].set_title('flux-avg in x-y plane')
-
-    # t_ion
-    pc = axs[1,0].pcolormesh(x, y, t_ion,
-                                 norm=LogNorm(vmin=1e3, vmax=1e5, clip=True), cmap='Blues')
-    cb = fig.colorbar(pc, ax=axs[1,0], extend='max')
-    cb.ax.set_title('s')
-    axs[1,0].set_title('t-ion in x-y plane')
-
-    # dp_ion
-    pc = axs[1,1].pcolormesh(x, y, dp_ion,
-                                 norm=Normalize(vmin=0, vmax=dp_ion.max(), clip=True), cmap='Blues')
-    #axs[1,1].add_patch(patches.Circle((R_orbit,0.0), 1.0, facecolor='white'))
-    #axs[1,1].add_patch(patches.Polygon(((R_orbit,-1.0),(Rm,-1.0*Rm/R_orbit),(Rm,1.0*Rm/R_orbit),(R_orbit,1.0)), facecolor='white'))
-    fig.colorbar(pc, ax=axs[1,1], extend='min')
-    axs[1,1].set_title('dp-ion in x-y plane')
-
     if save_figures:
         print('saving images/ionization')
         fig.savefig('images/ionization')
 
+  
+def plot_photo_pres(filename, groupname, save_figures=False):
+    """ Plots the ionization rates in the xy plane.
+
+    Contour plot of ``photo_pres/col_tau``, ``photo_pres/flux``, and 
+    ``photo_pres/ga`` vs ``stsec/r`` and ``stsec/phi``
+    for the middle ``stsec/theta``.
+
+    Args:
+        filename: name of the hdf5 file
+        groupname: name of the group to plot from
+        save_figures (bool): If True save the figure. Defaults to False.
+
+    """
+    print("photo_pres: force due to photo absorption in xy planes")
+
+    with h5py.File(filename, 'r') as f:
+
+        g = f[groupname]
+        
+        R_planet = g.attrs['R_planet']
+        R_orbit = g.attrs['R_orbit']/R_planet
+        GM = g.attrs['w_orbit']**2 * (R_orbit*R_planet)**3
+        
+        r = g['stsec/r'][:]/R_planet
+        phi = g['stsec/phi'][:]
+
+        nt = int((len(g['stsec/theta'])-1)/2.0 )
+        print(nt)
+        
+        sigma = g['photo_pres/sigma'][:,nt,:,:]
+        tau   = g['photo_pres/tau'][:,nt,:,:]
+        flux  = g['photo_pres/flux'][:,nt,:,:]
+        ga    = g['photo_pres/ga'][:,nt,:]
+
+
+    rmesh, pmesh = np.meshgrid(r, phi)
+    x = rmesh*np.cos(pmesh)
+    y = rmesh*np.sin(pmesh)
+
+    Rm = r[-1]
+
+    if False:
+        fig, axs = plt.subplots(2, 2, sharex=True, sharey=True)
+        
+        #pc = axs[0,0].pcolormesh(x, y, tau[:,:,12], norm=Normalize(vmin=0.0,vmax=10.0))
+        pc = axs[0,0].pcolormesh(x, y, tau.mean(axis=2), norm=Normalize(vmin=0.0,vmax=10.0))
+        #pc = axs[0,0].pcolormesh(x, y, -np.log(np.exp(-tau).mean(axis=2)),
+        #                             norm=LogNorm(vmin=1e-4,vmax=1e0))
+        fig.colorbar(pc, ax=axs[0,0], extend='max')
+        axs[0,0].set_title('tau-avg in x-y plane')
+
+        
+        pc = axs[0,1].pcolormesh(x, y, flux.sum(axis=2), norm=LogNorm())
+        fig.colorbar(pc, ax=axs[0,1], extend='max')
+        axs[0,1].set_title('flux in x-y plane')
+
+        
+        pc = axs[1,0].pcolormesh(x, y, ga, norm=Normalize())
+        fig.colorbar(pc, ax=axs[1,0], extend='max')
+        axs[1,0].set_title('ga in x-y plane')
+
+        
+        pc = axs[1,1].pcolormesh(x, y, ga/(GM/R_planet**2/rmesh[:-1,:-1]**2),
+                                     norm=LogNorm(vmin=1e-4))
+        fig.colorbar(pc, ax=axs[1,1], extend='min')
+        axs[1,1].set_title('ga/F in x-y plane')
+
+
+        
+    if True:
+
+        fig, ax = plt.subplots(figsize=(5,5))
+        pc = ax.pcolormesh(x, y, ga/(GM/R_planet**2/rmesh[:-1,:-1]**2),
+                                     norm=LogNorm(vmin=1e-4))
+        fig.colorbar(pc, extend='min')
+        ax.set_title('ga/F in x-y plane')
+
+        
+    if save_figures:
+        print('saving images/photo_pressure')
+        fig.savefig('images/photo_pressure')
 
         
 def plot_plxyz_coln(filename, groupname, save_figures=False):
@@ -847,8 +947,8 @@ if __name__ == "__main__":
     import argparse
     from matplotlib import rc
 
-    all_plots = ['all','plrtp_nxy', 'stsec_nxy', 'ionization', 'plxyz_coln', 'staryz_coln',
-                          'staryz_colnv', 'startran_coln', 'startran_colnv']
+    all_plots = ['all','plrtp_nxy', 'stsec_nxy', 'photo_ion', 'photo_pres', 'plxyz_coln',
+                     'staryz_coln', 'staryz_colnv', 'startran_coln', 'startran_colnv']
 
     parser = argparse.ArgumentParser(description='Plot xpmc results from HDF5 file.')
     parser.add_argument('-f', '--file', dest='filename', default='restart.h5')
@@ -886,8 +986,11 @@ if __name__ == "__main__":
     if ('stsec_nxy' in plot_list):
         plot_stsec_nxy(filename, groupname, save_figures=args.savefigs)
         
-    if ('ionization' in plot_list):
-        plot_ionization(filename, groupname, save_figures=args.savefigs)
+    if ('photo_ion' in plot_list):
+        plot_photo_ion(filename, groupname, save_figures=args.savefigs)
+        
+    if ('photo_pres' in plot_list):
+        plot_photo_pres(filename, groupname, save_figures=args.savefigs)
 
     if ('plxyz_coln' in plot_list):
         plot_plxyz_coln(filename, groupname, save_figures=args.savefigs)

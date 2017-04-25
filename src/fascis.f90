@@ -44,6 +44,8 @@ contains
 #else
     use params, only: dt, R_orbit, alpha, beta, w_orbit
 #endif
+
+    use photo_pressure, only: photo_pressure_ga
     
     real(dp), intent(inout) :: x(3)    !< position relative to the planet
     real(dp), intent(inout) :: v(3)    !< velocity
@@ -54,7 +56,8 @@ contains
     real(dp) :: acc(3)
     real(dp) :: beta_eff
 
-    beta_eff = beta - 0.0_dp
+    
+    beta_eff = beta - photo_pressure_ga(xs, rs)
     
     
     ! velocity verlet step

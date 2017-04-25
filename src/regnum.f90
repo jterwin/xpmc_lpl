@@ -397,7 +397,7 @@ contains
   !>  \f[ W = \left( 4 \pi r_0^2 F dt \right)/N_{particles} \f]
   subroutine scale_results(all_views)
 
-    use constants, only: pi, amu, rkb
+    use constants, only: pi, m_H, rkb
     use params, only: n0, dt, n_particles, gamma_v, sigma_v0
     use ExtFiles, only: Sol1Dstruct, ReadTommiSol
     use subs, only: interp
@@ -409,7 +409,8 @@ contains
     real(dp) :: stsec_rb(0:stsec_nr), stsec_volume(stsec_nr,stsec_ntheta,stsec_nphi)
     integer :: ir, it, ip, ii
 
-    real(dp) :: v(0:staryz_nv), vc(staryz_nv), ltcdf(staryz_nv), flux_vc(staryz_nv)
+    real(dp), allocatable :: v(:), vc(:), ltcdf(:), flux_vc(:)
+    !real(dp) :: v(0:staryz_nv), vc(staryz_nv), ltcdf(staryz_nv), flux_vc(staryz_nv)
     
     type(Sol1Dstruct) :: tommisol
     integer, parameter :: N_tab = 100
@@ -421,7 +422,7 @@ contains
     integer, parameter :: nbref =10
     integer :: MMR1, MMR2, MMT1, MMT2, MMP1, MMP2
     integer :: mr, mt, mp
-    real(dp) :: rmin, tmin, pmin, rsc, thetac, phic, dVol, temp
+    real(dp) :: rmin, tmin, pmin, rsc, thetac, phic, dVol, ntemp, ttemp, vt
     
     integer :: MMX1, MMX2, MMY1, MMY2, MMZ1, MMZ2
     integer :: mx, my, mz, ix, iy, iz, iv, count
@@ -467,7 +468,7 @@ contains
        where (plrtp_n > 0.0_dp)
           plrtp_v(:,:,:,ii)  = plrtp_v(:,:,:,ii)/plrtp_n(:,:,:)
           plrtp_v2(:,:,:,ii) = plrtp_v2(:,:,:,ii)/plrtp_n(:,:,:)
-          plrtp_t(:,:,:,ii)  = (plrtp_v2(:,:,:,ii) - plrtp_v(:,:,:,ii)**2)*amu/rkb
+          plrtp_t(:,:,:,ii)  = (plrtp_v2(:,:,:,ii) - plrtp_v(:,:,:,ii)**2)*m_H/rkb
        elsewhere
           plrtp_v(:,:,:,ii) = 0.0_dp
           plrtp_v2(:,:,:,ii) = 0.0_dp
@@ -495,11 +496,18 @@ contains
        enddo
     enddo
     
-    stsec_n(:,:,:) = stsec_n(:,:,:) * W
+    allocate( v(0:stsec_nv), vc(stsec_nv) )
+    v(0) = stsec_vmin
     do iv = 1, stsec_nv
-       stsec_nvx(iv,:,:,:) = stsec_nvx(iv,:,:,:) * W / stsec_volume(:,:,:) / stsec_delv
+       v(iv) = stsec_vmin + real(iv,dp)*stsec_delv
+       vc(iv) = stsec_vmin + (real(iv)-0.5_dp)*stsec_delv
     end do
     
+    stsec_n(:,:,:) = stsec_n(:,:,:) * W
+    stsec_nvx(:,:,:,:) = stsec_nvx(:,:,:,:) * W / stsec_delv
+!!$    do iv = 1, stsec_nv
+!!$       stsec_nvx(iv,:,:,:) = stsec_nvx(iv,:,:,:) / stsec_volume
+!!$    end do
     
     MMR1 = floor((R_orbit-R0-stsec_rmin)/stsec_delr)
     MMR2 = floor((R_orbit+R0-stsec_rmin)/stsec_delr)
@@ -535,8 +543,12 @@ contains
                       if (rc < R_planet) then
                          stsec_volume(mr+1,mt+1,mp+1) = stsec_volume(mr+1,mt+1,mp+1) - dVol
                       elseif (rc < R0 ) then
-                         call interp(tommisol%r, tommisol%n_H, rc/R_planet, temp)
-                         stsec_n(mr+1,mt+1,mp+1) = stsec_n(mr+1,mt+1,mp+1) + temp*dVol
+                         call interp(tommisol%r, tommisol%n_H, rc/R_planet, ntemp)
+                         stsec_n(mr+1,mt+1,mp+1) = stsec_n(mr+1,mt+1,mp+1) + ntemp*dVol
+
+                         call interp(tommisol%r, tommisol%n_H, rc/R_planet, ttemp)
+                         vt = sqrt(rkb*ttemp/m_H)
+                         !stsec_nvx(:,mr+1,mt+1,mp+1) = ntemp*(1.0_dp/vt/sqrt(2.0_dp*pi))*exp(-0.5_dp*(vc/vt)**2)*dVol
                       end if
 
                    end do
@@ -549,6 +561,7 @@ contains
 
     dVol = stsec_volume(1,1,1)/(nbref**3)
     !write(*,*) dVol
+
     
     where (stsec_volume > dVol) 
        stsec_n = stsec_n / stsec_volume
@@ -556,16 +569,24 @@ contains
        stsec_n = 1.0e50_dp
     end where
 
+    do iv = 1, stsec_nv
+       where (stsec_volume > dVol) 
+          stsec_nvx(iv,:,:,:) = stsec_nvx(iv,:,:,:) / stsec_volume
+       elsewhere
+          stsec_nvx(iv,:,:,:) = 1.0e50_dp
+       end where
+    end do
 
+    deallocate( v, vc )
     
-
     !
     ! stop here for quick sims
     !
     if (all_views .eqv. .true.) then
 
-
        
+       allocate( v(0:staryz_nv), vc(staryz_nv), ltcdf(staryz_nv), flux_vc(staryz_nv) )
+    
        forall(iv = 0:staryz_nv) v(iv) = staryz_vmin + real(iv,dp)*staryz_delv
        forall(iv = 1:staryz_nv) vc(iv) = staryz_vmin + (real(iv,dp)-0.5_dp)*staryz_delv
        flux_vc(:) = 1.0_dp  !< \todo
@@ -591,7 +612,7 @@ contains
           coln_tab(ii) = coln_tab(ii) + 0.5_dp*ns*ds
 
           call interp(tommisol%r, tommisol%T, r_tab(ii)/R_planet, ts)
-          vts = sqrt(rkb*Ts/amu)
+          vts = sqrt(rkb*Ts/m_H)
           colnv_tab(:,ii) = colnv_tab(:,ii) + (0.5*ns*ds/sqrt(2.0_dp*pi)/vts)*exp(-0.5_dp*(vc(:)/vts)**2)
 
           do is = 1, nstep-1
@@ -602,14 +623,14 @@ contains
              coln_tab(ii) = coln_tab(ii) + ns*ds
 
              call interp(tommisol%r, tommisol%T, rs/R_planet, ts)
-             vts = sqrt(rkb*Ts/amu)
+             vts = sqrt(rkb*Ts/m_H)
              colnv_tab(:,ii) = colnv_tab(:,ii) + (ns*ds/sqrt(2.0_dp*pi)/vts)*exp(-0.5_dp*(vc(:)/vts)**2)
           end do
           call interp(tommisol%r, tommisol%n_H, R0/R_planet, ns)
           coln_tab(ii) = coln_tab(ii) + 0.5_dp*ns*ds
 
           call interp(tommisol%r, tommisol%T, R0/R_planet, ts)
-          vts = sqrt(rkb*Ts/amu)
+          vts = sqrt(rkb*Ts/m_H)
           colnv_tab(:,ii) = colnv_tab(:,ii) + (0.5*ns*ds/sqrt(2.0_dp*pi)/vts)*exp(-0.5_dp*(vc(:)/vts)**2)
           !colnv_tab(:,ii) = colnv_tab(:,ii)*staryz_delv
 
@@ -931,6 +952,8 @@ contains
 
        end do
 
+       deallocate( v, vc, ltcdf, flux_vc )
+
     end if
 
     write(*,*) ""
@@ -1096,7 +1119,7 @@ contains
                 
                 ttemp = tommisol%T(tommisol%nlev)
                 vt = sqrt(rkb*ttemp/amu)
-                stsec_nvx(:,ir,it,ip) = stsec_n(ir,it,ip)*(vt/sqrt(2.0_dp*pi))*exp(-0.5_dp*(vc/vt)**2)
+                stsec_nvx(:,ir,it,ip) = stsec_n(ir,it,ip)*(1.0_dp/vt/sqrt(2.0_dp*pi))*exp(-0.5_dp*(vc/vt)**2)
                 
              end if
           end do

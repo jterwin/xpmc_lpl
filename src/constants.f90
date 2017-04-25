@@ -10,7 +10,7 @@ module constants
   !                                                                  
 
   real(dp), parameter :: pi = 3.1415926536_dp               !< \f$ \pi \f$
-  real(dp), parameter :: sqpi = 1.7724538509_dp            !< \f$ \sqrt{\pi} \f$
+  real(dp), parameter :: sqpi = 1.7724538509_dp             !< \f$ \sqrt{\pi} \f$
   real(dp), parameter :: fourpi = 12.56637062_dp            !< \f$ 4*\pi \f$
   
   real(dp), parameter :: rkb = 1.38064852e-23_dp            !< Boltzmann's constant (J k^-1)
@@ -25,10 +25,11 @@ module constants
   real(dp), parameter :: amu = 1.660539040e-27_dp           !< atomic mass unit (kg)
   real(dp), parameter :: m_e = 9.10938356e-31_dp            !< electron mass (kg)
   real(dp), parameter :: m_p = 1.672621898e-27_dp           !< proton mass (kg)
+  real(dp), parameter :: m_H = m_p + m_e
 
   
   real(dp), parameter :: eV = 1.6021766208d-19              !< electon volts in J
-  real(dp), parameter :: E0 = 13.60569693009_dp             !< Rydberg constant times hc in eV
+  real(dp), parameter :: E0 = 13.605693009_dp               !< Rydberg constant times hc in eV (Rinf_x_hc
   
   real(dp), parameter :: AU=1.495979d11                     !< Astronomical unit
 

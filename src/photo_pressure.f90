@@ -9,9 +9,42 @@ module photo_pressure
   implicit none
 
 
+  real(dp) :: ppres_sigma(stsec_nv, stsec_nr, stsec_ntheta, stsec_nphi)
+  real(dp) :: ppres_tau(stsec_nv, stsec_nr, stsec_ntheta, stsec_nphi)
+  real(dp) :: ppres_flux(stsec_nv, stsec_nr, stsec_ntheta, stsec_nphi)
+  real(dp) :: ppres_ga(stsec_nr, stsec_ntheta, stsec_nphi)
+
+
 
 contains
 
+
+  function photo_pressure_ga(xs, rs) result(ga)
+    
+    use constants, only: AU
+    use params, only: r0, rt, dt
+    use regnum, only: locate_stsec_index
+
+    real(dp), intent(in) :: xs(3)   !< particle position relative to star
+    real(dp), intent(in) :: rs      !< distance from star
+    real(dp) :: ga
+    
+    integer :: indr, indt, indp
+
+    call locate_stsec_index(xs, rs, indr, indt, indp)
+    
+!!$    if ( (indr > 0) .and. (indt > 0) .and. (indp > 0) ) then
+!!$       ga = ppres_ga(indr,indt,indp)
+!!$    else
+!!$       ga = 0.0_dp
+!!$    end if
+
+    ga = 0.0_dp
+    
+    return
+
+  end function photo_pressure_ga
+  
   !
   !>  \brief updates the force arrays
   !
@@ -20,17 +53,27 @@ contains
   !
   subroutine update_photo_pressure()
 
-    use constants, only: c_0
-    use params, only: lambda0
-    use regnum, only: stsec_vmin, stsec_delv
+    use constants, only: c_0, AU, hplnk, m_H, rkb, pi
+    use params, only: lambda0, sigma_v0, gamma_v, T0
+    use regnum, only: stsec_rmin, stsec_delr, stsec_thetamin, stsec_deltheta, &
+         stsec_phimin, stsec_delphi, stsec_vmin, stsec_delv, stsec_n, stsec_nvx
     use ExtFiles, only: UVstruct, ReadUV_bins
-    
-    real(dp) :: v(0:stsec_nv), vc(stsec_nv)
-    real(dp) :: lambda(0:stsec_nv)
-    integer :: iv
 
     type(UVstruct) :: solarvals
 
+    real(dp) :: v(0:stsec_nv), vc(stsec_nv)
+    real(dp) :: lambda(0:stsec_nv)
+
+    real(dp) :: phi_v(stsec_nv), phi_v0(stsec_nv), vt0, ltcdf(stsec_nv)
+    
+    integer :: iv, ir, it, ip, iv2
+    real(dp) :: rc
+
+    
+    write(*,*) ""
+    write(*,*) "updating ionization rate"
+
+    !
     v(0) = stsec_vmin
     do iv = 1, stsec_nv
        v(iv) = stsec_vmin + real(iv,dp)*stsec_delv
@@ -41,11 +84,183 @@ contains
     call ReadUV_bins(lambda, solarvals)
 
 
+    vt0 = sqrt(rkb*T0/m_H)
+    phi_v0(:) = (1.0_dp/vt0/sqrt(2.0_dp*pi))*exp(-0.5_dp*(vc(:)/vt0)**2)
+
+    ! colnvb
 
 
+    do ip = 1, stsec_nphi
+       do it = 1, stsec_ntheta
+
+          ir = 1
+          rc = stsec_rmin + (real(ir,dp)-0.5_dp)*stsec_delr
+          
+          if (stsec_n(ir,it,ip) > 0.0_dp) then
+             phi_v = stsec_nvx(:,ir,it,ip) / stsec_n(ir,it,ip)
+          else
+             phi_v = phi_v0
+          end if
+
+          do iv = 1, stsec_nv
+             forall(iv2=1:stsec_nv) ltcdf(iv2) = (atan((v(iv2)-vc(iv))/gamma_v) - atan((v(iv2-1)-vc(iv))/gamma_v))/pi
+             !write(*,*) iv, sum(ltcdf)
+             ppres_sigma(iv,ir,it,ip) = sigma_v0*sum( phi_v(:)*ltcdf(:) )
+          enddo
+
+          !ppres_sigma(:,ir,it,ip) = sigma_v0 * phi_v
+          ppres_tau(:,ir,it,ip) = 0.5_dp * ppres_sigma(:,ir,it,ip) * stsec_n(ir,it,ip) * stsec_delr
+
+          ppres_flux(:,ir,it,ip) = solarvals%flux * exp(-ppres_tau(:,ir,it,ip)) * (AU/rc)**2
+          ppres_ga(ir,it,ip) = sum( ppres_flux(:,ir,it,ip) * ppres_sigma(:,ir,it,ip) ) 
+
+          do ir = 2, stsec_nr
+             
+             rc = stsec_rmin + (real(ir,dp)-0.5_dp)*stsec_delr
+
+             if (stsec_n(ir,it,ip) > 0.0_dp) then
+                phi_v = stsec_nvx(:,ir,it,ip) / stsec_n(ir,it,ip)
+             else
+                phi_v = phi_v0
+             end if
+
+             do iv = 1, stsec_nv
+                forall(iv2=1:stsec_nv) ltcdf(iv2) = (atan((v(iv2)-vc(iv))/gamma_v) - atan((v(iv2-1)-vc(iv))/gamma_v))/pi
+                !write(*,*) iv, sum(ltcdf)
+                ppres_sigma(iv,ir,it,ip) = sigma_v0*sum( phi_v(:)*ltcdf(:) )
+             enddo
+
+             !ppres_sigma(:,ir,it,ip) = sigma_v0 * phi_v
+             ppres_tau(:,ir,it,ip) = ppres_tau(:,ir-1,it,ip) &
+                  + 0.5_dp * (ppres_sigma(:,ir-1,it,ip)*stsec_n(ir-1,it,ip) &
+                  + ppres_sigma(:,ir,it,ip)*stsec_n(ir,it,ip) ) * stsec_delr
+
+             ppres_flux(:,ir,it,ip) = solarvals%flux * exp(-ppres_tau(:,ir,it,ip)) * (AU/rc)**2
+             ppres_ga(ir,it,ip) = sum( ppres_flux(:,ir,it,ip) * ppres_sigma(:,ir,it,ip) ) 
+
+          end do
+       end do
+    end do
+    
+
+    ppres_ga = ppres_ga*(hplnk/lambda0/m_H)
     
     
   end subroutine update_photo_pressure
 
 
+
+  
+  !
+  !>  \brief writes ionization arrays to file
+  !
+  subroutine write_photo_pressure(filename, groupname)
+
+    character(len=*), intent(in) :: filename   !< the filename    
+    character(len=*), intent(in) :: groupname  !< optional subgroup within hdf file
+
+    integer :: len
+
+    len = len_trim(filename)
+
+    if (filename((len-2):len) == ".h5") then
+
+       call write_photo_pressure_hdf(filename, groupname)
+
+    else if (filename((len-3):len) == ".txt") then
+       call write_photo_pressure_txt(filename)
+    end if
+
+  end subroutine write_photo_pressure
+
+
+  !
+  !>  \brief writes ionization arrays to text file
+  !
+  !>  columns are t_ion_cell, flux_avg, col_avg
+  !
+  subroutine write_photo_pressure_txt(filename)
+
+    character(len=*), intent(in) :: filename   !< the filename 
+
+    character(len=128) :: filename_ion
+    integer :: ir, it, ip
+
+    !
+    filename_ion = filename(1:len_trim(filename)) // "_photoion.txt"
+    write(*,*) "writing photo_pressure to text file: " // trim(filename_ion)
+
+!!$    !
+!!$    open(unit=300, file = filename_ion)
+!!$    do ir = 1, stsec_nr
+!!$       do it = 1, stsec_ntheta
+!!$          do ip = 1, stsec_nphi
+!!$             write(300,'(11ES15.7)') t_ion_cell(ir,it,ip), flux_avg(ir,it,ip), col_avg(ir,it,ip)
+!!$          enddo
+!!$       enddo
+!!$    enddo
+!!$    close(UNIT=300)
+
+  end subroutine write_photo_pressure_txt
+
+
+  !
+  !>  \brief write ionization to hdf5 file
+  !
+  subroutine write_photo_pressure_hdf(filename, groupname)
+
+    use hdf5_utils
+
+    character(len=*), intent(in) :: filename    !< the hdf filename    
+    character(len=*), intent(in) :: groupname   !< subgroup within hdf file
+
+    integer(HID_T) :: file_id, loc_id, group_id
+
+    ! 
+    if (len_trim(groupname) > 0) then
+       write(*,*) "writing photo_pressure to hdf file " // trim(filename) // "/" // trim(groupname)
+    else
+       write(*,*) "writing photo_pressure to hdf file " // trim(filename)
+    end if
+
+    ! open file
+    call hdf_open_file(file_id,  filename, STATUS='OLD', ACTION='WRITE')
+
+    ! open group
+    if (len_trim(groupname) > 0) then
+       if (hdf_exists(file_id, groupname)) then
+          call hdf_open_group(file_id, groupname, group_id)
+       else
+          call hdf_create_group(file_id, groupname)
+          call hdf_open_group(file_id, groupname, group_id)
+       endif
+       loc_id = group_id   ! will write to the group
+    else
+       loc_id = file_id   ! otherwise write to file root
+    end if
+
+    !
+    call hdf_create_group(loc_id, "photo_pres")
+
+    !
+    call hdf_write_dataset(loc_id, "photo_pres/sigma", ppres_sigma)
+    call hdf_write_dataset(loc_id, "photo_pres/tau", ppres_tau)
+    call hdf_write_dataset(loc_id, "photo_pres/flux", ppres_flux)
+    call hdf_write_dataset(loc_id, "photo_pres/ga", ppres_ga)
+
+!!$    !
+!!$    call hdf_write_dataset(loc_id, "photo_pres/t_ion_thin", t_ion_thin)
+!!$    call hdf_write_dataset(loc_id, "photo_pres/dp_ion_thin", dP_ion_thin)
+    
+    
+    if (len_trim(groupname) > 0) then
+       call hdf_close_group(group_id)
+    end if
+
+    ! close file
+    call hdf_close_file(file_id)
+  
+  end subroutine write_photo_pressure_hdf
+
+  
 end module photo_pressure
