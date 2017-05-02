@@ -136,18 +136,15 @@ contains
     lambda(92) = hplnk*c_0/(E0*ev)  ! 91.16 nm
     call ReadUV_bins(lambda, solarvals)
 
-    !stop "testing" 
-
     do il = 1, nLam
        !solarvals%sigma(il) = h2_xsec(c_0/solarvals%lam(il))
        call gauleg(lambda(il-1), lambda(il), lam_gl, w_gl)
        solarvals%sigma(il) = sum(h2_xsec(c_0/lam_gl)*w_gl)/(lambda(il)-lambda(il-1))
     end do
+    
 !!$    do il = 1, solarvals%nlam
 !!$       write(*,'(F12.4,ES14.4,ES14.4)') solarvals%lam(il)/1e-9, solarvals%flux(il), solarvals%sigma(il)
 !!$    end do
-
-    !stop "testing" 
 
 
     !
@@ -209,9 +206,6 @@ contains
     do mr = MMR2+1, stsec_nr
        geom_ext(mr,:,:) = geom_ext(MMR2,:,:)
     end do
-
-    !stop "testing" 
-
     
 
     !

@@ -53,46 +53,45 @@ contains
     real(dp), intent(in) :: lam_edges(0:)   !< wavelength bin edges (in m)
     type(UVstruct), intent(out) :: vals     !< vals struct (set wavelength and flux)
 
-    real(dp), allocatable :: data_in(:,:)
-    integer :: nbins
-
-    integer :: ib, lb1, lb2
+    real(dp), allocatable :: data_in(:,:), lam_tab(:), cumflux_tab(:)
+    integer :: n_bins, n_tab, ib, it
+    real(dp) :: lval, rval
     
-    nbins = size(lam_edges) - 1
+    n_bins = size(lam_edges) - 1
 !!$    write(*,*) nbins
 
-    vals%nLam = nbins
-    allocate(vals%lam(nbins), vals%flux(nbins), vals%sigma(nbins))
+    vals%nLam = n_bins
+    allocate(vals%lam(n_bins), vals%flux(n_bins), vals%sigma(n_bins))
     
     call read_txt_array('../data/solar_uv.dat', data_in)
     data_in(:,1) = data_in(:,1) * 1.0e-9_dp   ! convert nm to m
     data_in(:,2) = data_in(:,2) * 1.0e-9_dp   ! convert nm to m
     data_in(:,3) = data_in(:,3) * 1.0e4_dp    ! convert cm^-2 to m^-2
 
-    do ib = 1, nbins
-       vals%lam(ib) = 0.5_dp*(lam_edges(ib-1)+lam_edges(ib))
-       
-       lb1 = locate(data_in(:,1), lam_edges(ib-1))
-       lb2 = locate(data_in(:,1), lam_edges(ib))
-       if (lb1 == lb2) then
-          vals%flux(ib) = (lam_edges(ib)-lam_edges(ib-1))/(data_in(lb1,2)-data_in(lb1,1))*data_in(lb1,3)
-!!$          write(*,'(2F10.5,2I10,2F10.5,20x,F10.5,10x,ES14.3)') lam_edges(ib-1)/1e-9, lam_edges(ib)/1e-9, &
-!!$               lb1, lb2, data_in(lb1,1)/1e-9, data_in(lb1,2)/1e-9, &
-!!$               (lam_edges(ib)-lam_edges(ib-1))/(data_in(lb1,2)-data_in(lb1,1)), &
-!!$               vals%flux(ib)
-       else
-          vals%flux(ib) = (data_in(lb1,2)-lam_edges(ib-1))/(data_in(lb1,2)-data_in(lb1,1))*data_in(lb1,3) &
-               + (lam_edges(ib)-data_in(lb2,1))/(data_in(lb2,2)-data_in(lb2,1))*data_in(lb2,3)
-          if ((lb1+1) < lb2) vals%flux(ib) = vals%flux(ib) + sum(data_in((lb1+1):(lb2-1),3))
-!!$          write(*,'(2F10.5,2I10,6F10.5,ES14.3)') lam_edges(ib-1)/1e-9, lam_edges(ib)/1e-9, lb1, lb2, &
-!!$               data_in(lb1,1)/1e-9, data_in(lb1,2)/1e-9, data_in(lb2,1)/1e-9, data_in(lb2,2)/1e-9, &
-!!$               (data_in(lb1,2)-lam_edges(ib-1))/(data_in(lb1,2)-data_in(lb1,1)), &
-!!$               (lam_edges(ib)-data_in(lb2,1))/(data_in(lb2,2)-data_in(lb2,1)), &
-!!$               vals%flux(ib)
-       end if
-
-    end do
+    ! create list of lambda and integrated flux
+    n_tab = size(data_in, 1)
+    allocate( lam_tab(0:n_tab), cumflux_tab(0:n_tab) )
     
+    lam_tab(0) = 0.0_dp
+    cumflux_tab(0) = 0.0_dp
+    do it = 1, n_tab
+       lam_tab(it) = data_in(it,2)
+       cumflux_tab(it) = cumflux_tab(it-1) + data_in(it,3)
+    end do
+
+!!$    do it = 0, n_tab
+!!$       write(*,*) lam_tab(it), cumflux_tab(it)
+!!$    end do
+
+    ! loop through bins, flux is the contribution to integrated flux within each bin
+    do ib = 1, n_bins
+       vals%lam(ib) = 0.5_dp*(lam_edges(ib-1)+lam_edges(ib))
+       call interp(lam_tab, cumflux_tab, lam_edges(ib-1), lval)
+       call interp(lam_tab, cumflux_tab, lam_edges(ib), rval)
+       vals%flux(ib) = rval - lval
+    end do
+
+    deallocate( data_in, lam_tab, cumflux_tab )
 
   end subroutine ReadUV_bins
 

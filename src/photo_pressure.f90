@@ -73,6 +73,7 @@ contains
     write(*,*) ""
     write(*,*) "updating photo_pressure"
 
+    
     ! 
     v(0) = stsec_vmin
     do iv = 1, stsec_nv
@@ -83,9 +84,14 @@ contains
     
     call ReadUV_bins(lambda, solarvals)
 
-
+    !
     vt0 = sqrt(rkb*T0/m_H)
     phi_v0(:) = (1.0_dp/vt0/sqrt(2.0_dp*pi))*exp(-0.5_dp*(vc(:)/vt0)**2)
+    
+!!$    do iv = 1, solarvals%nlam
+!!$       write(*,'(F12.4,ES14.4,ES14.4)') solarvals%lam(iv)/1e-9, solarvals%flux(iv), sigma_v0*phi_v0(iv)
+!!$    end do
+
 
     ! colnvb
 
@@ -107,8 +113,8 @@ contains
              !write(*,*) iv, sum(ltcdf)
              phpres_sigma(iv,ir,it,ip) = sigma_v0*sum( phi_v(:)*ltcdf(:) )
           enddo
-
           !phpres_sigma(:,ir,it,ip) = sigma_v0 * phi_v
+          
           phpres_tau(:,ir,it,ip) = 0.5_dp * phpres_sigma(:,ir,it,ip) * stsec_n(ir,it,ip) * stsec_delr
 
           phpres_flux(:,ir,it,ip) = solarvals%flux * exp(-phpres_tau(:,ir,it,ip)) * (AU/rc)**2
@@ -129,8 +135,8 @@ contains
                 !write(*,*) iv, sum(ltcdf)
                 phpres_sigma(iv,ir,it,ip) = sigma_v0*sum( phi_v(:)*ltcdf(:) )
              enddo
-
              !phpres_sigma(:,ir,it,ip) = sigma_v0 * phi_v
+             
              phpres_tau(:,ir,it,ip) = phpres_tau(:,ir-1,it,ip) &
                   + 0.5_dp * (phpres_sigma(:,ir-1,it,ip)*stsec_n(ir-1,it,ip) &
                   + phpres_sigma(:,ir,it,ip)*stsec_n(ir,it,ip) ) * stsec_delr
