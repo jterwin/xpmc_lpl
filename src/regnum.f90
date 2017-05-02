@@ -998,12 +998,10 @@ contains
     else if (filename((len-2):len) == ".h5") then
 
        write(*,*) "reading from hdf file"
-       stop
        if (present(groupname)) then
           call read_results_hdf(filename, groupname)
        else
-
-          call read_results_hdf(filename)
+          call read_results_hdf(filename, "final")
        end if
 
     else if (filename((len-3):len) == ".txt") then
@@ -1449,6 +1447,8 @@ contains
 
     ! write datasets: stsec_n
     call hdf_write_dataset(loc_id, "stsec/n", stsec_n)
+    call hdf_write_dataset(loc_id, "stsec/nv", stsec_n)
+
 
     
     ! stop here for quick sims
@@ -1561,11 +1561,49 @@ contains
   !>  \todo fill in
   subroutine read_results_hdf(filename, groupname)
 
+    use hdf5_utils
+
     character(len=*), intent(in) :: filename
     character(len=*), optional, intent(in) :: groupname
 
+    integer(HID_T) :: file_id, group_id, loc_id
 
+    !
+    ! open file and group
+    !
 
+    if (len_trim(groupname) > 0) then
+       write(*,*) "writing results to hdf file " // trim(filename) // "/" // trim(groupname)
+    else
+       write(*,*) "writing results to hdf file " // trim(filename)
+    end if
+
+    ! open file
+    call hdf_open_file(file_id,  filename, STATUS='OLD', ACTION='WRITE')
+
+    ! open group
+    if (len_trim(groupname) > 0) then
+       if (hdf_exists(file_id, groupname)) then
+          call hdf_open_group(file_id, groupname, group_id)
+       else
+          call hdf_create_group(file_id, groupname)
+          call hdf_open_group(file_id, groupname, group_id)
+       endif
+       loc_id = group_id   ! will write to the group
+    else
+       loc_id = file_id   ! otherwise write to file root
+    end if
+
+    
+    ! read datasets: plrtp_n, plrtp_v, plrtp_t
+    call hdf_read_dataset(loc_id, "plrtp/n", plrtp_n)
+    call hdf_read_dataset(loc_id, "plrtp/v", plrtp_v)
+    call hdf_read_dataset(loc_id, "plrtp/T", plrtp_t)
+
+    
+    ! read datasets: stsec_n
+    call hdf_read_dataset(loc_id, "stsec/n", stsec_n)
+    call hdf_read_dataset(loc_id, "stsec/nv", stsec_n)
 
 
   end subroutine read_results_hdf
@@ -1780,8 +1818,6 @@ contains
     plrtp_sums_n(:,:,:) = 0
     plrtp_sums_v(:,:,:,:) = 0
     plrtp_sums_v2(:,:,:,:) = 0
-!!$    plrtp_sums_vi(:,:,:,:,:) = 0
-!!$    plrtp_sums_vs(:,:,:,:) = 0
 
     stsec_sums_n(:,:,:) = 0
     stsec_sums_nvx(:,:,:,:) = 0
@@ -1806,8 +1842,6 @@ contains
     plrtp_v(:,:,:,:) = 0.0_dp
     plrtp_v2(:,:,:,:) = 0.0_dp
     plrtp_t(:,:,:,:) = 0.0_dp
-!!$    plrtp_vs(:,:,:,:) = 0.0_dp
-!!$    plrtp_vi(:,:,:,:,:) = 0.0_dp
 
     stsec_n(:,:,:) = 0.0_dp
     stsec_nvx(:,:,:,:) = 0.0_dp
@@ -1840,18 +1874,32 @@ contains
     theta = acos(x(3)/r)
     phi = atan2(x(2),x(1))
 
-    indr = ceiling((r-r0)/plrtp_delr)
-    if (theta .eq. 0.0_dp) then
-       indt = 1
+!!$    indr = ceiling((r-r0)/plrtp_delr)
+!!$    if (theta .eq. 0.0_dp) then
+!!$       indt = 1
+!!$    else
+!!$       indt = ceiling(theta/plrtp_deltheta)
+!!$    end if
+!!$    indp = ceiling((phi+pi)/plrtp_delphi)
+
+    
+    if ( (r > R0) .and. (r < RT) ) then
+       indr = ceiling((r-r0)/plrtp_delr)
     else
-       indt = ceiling(theta/plrtp_deltheta)
-    end if
+       indr = -1
+    endif
+    
+    indt = ceiling(theta/plrtp_deltheta)
+
     indp = ceiling((phi+pi)/plrtp_delphi)
+
 
   end subroutine locate_plrtp_index
 
 
-    !>  \brief returns cell indices for given x,r
+  !>  \brief returns cell indices for given xs, rs
+  !>
+  !>  if r, theta, or phi is out of range, then return -1 for that index
   subroutine locate_stsec_index(xs, rs, indr, indt, indp)
 
     real(dp), intent(in) :: xs(3)   !< position relative to planet
@@ -1864,18 +1912,23 @@ contains
 
     ! get cell index
     theta = acos(xs(3)/rs)
-    phi = atan2(xs(2),xs(1))
+    phi = atan2(xs(2), xs(1))
 
-    if ( (rs > stsec_rmin) .and. (rs < stsec_rmax) .and. &
-         (theta > stsec_thetamin) .and. (theta < stsec_thetamax) .and. &
-         (phi > stsec_phimin) .and. (phi < stsec_phimax) ) then
-
+    if ( (rs > stsec_rmin) .and. (rs < stsec_rmax) ) then
        indr = ceiling((rs-stsec_rmin)/stsec_delr)
-       indt = ceiling((theta-stsec_thetamin)/stsec_deltheta)
-       indp = ceiling((phi-stsec_phimin)/stsec_delphi)
     else
        indr = -1
+    endif
+
+    if ( (theta > stsec_thetamin) .and. (theta < stsec_thetamax) ) then
+       indt = ceiling((theta-stsec_thetamin)/stsec_deltheta)
+    else
        indt = -1
+    endif
+
+    if ( (phi > stsec_phimin) .and. (phi < stsec_phimax) ) then
+       indp = ceiling((phi-stsec_phimin)/stsec_delphi)
+    else
        indp = -1
     endif
 
