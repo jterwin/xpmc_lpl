@@ -20,7 +20,7 @@ contains
   !>  \brief Reads in uv file into UVstruct
   subroutine ReadUVstruct(vals)
     
-    use subs, only: ReadTxtArray
+    use subs, only: read_txt_array
     
     type(UVstruct), intent(out) :: vals
     
@@ -32,7 +32,7 @@ contains
     lam_min = 0.0_dp
     lam_max = 95.0_dp
     
-    call ReadTxtArray('../data/solar_uv.dat', data_in)
+    call read_txt_array('../data/solar_uv.dat', data_in)
     
     nlam = 95
     
@@ -48,7 +48,7 @@ contains
   !>  \brief Reads in uv file into UVstruct
   subroutine ReadUV_bins(lam_edges, vals)
 
-    use subs, only: ReadTxtArray, locate, interp
+    use subs, only: read_txt_array, locate, interp
 
     real(dp), intent(in) :: lam_edges(0:)   !< wavelength bin edges (in m)
     type(UVstruct), intent(out) :: vals     !< vals struct (set wavelength and flux)
@@ -64,7 +64,7 @@ contains
     vals%nLam = nbins
     allocate(vals%lam(nbins), vals%flux(nbins), vals%sigma(nbins))
     
-    call ReadTxtArray('../data/solar_uv.dat', data_in)
+    call read_txt_array('../data/solar_uv.dat', data_in)
     data_in(:,1) = data_in(:,1) * 1.0e-9_dp   ! convert nm to m
     data_in(:,2) = data_in(:,2) * 1.0e-9_dp   ! convert nm to m
     data_in(:,3) = data_in(:,3) * 1.0e4_dp    ! convert cm^-2 to m^-2
@@ -100,7 +100,7 @@ contains
   !>  \brief Reads in Tommi's solution into Sol1Dstruct
   subroutine ReadTommiSol(vals)
 
-    use subs, only: ReadTxtArray, read_txt_array
+    use subs, only: read_txt_array
 
     type(Sol1Dstruct) :: vals
     real(dp), allocatable :: data_in(:,:)

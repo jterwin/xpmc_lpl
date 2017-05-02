@@ -9,10 +9,10 @@ module photo_pressure
   implicit none
 
 
-  real(dp) :: ppres_sigma(stsec_nv, stsec_nr, stsec_ntheta, stsec_nphi)
-  real(dp) :: ppres_tau(stsec_nv, stsec_nr, stsec_ntheta, stsec_nphi)
-  real(dp) :: ppres_flux(stsec_nv, stsec_nr, stsec_ntheta, stsec_nphi)
-  real(dp) :: ppres_ga(stsec_nr, stsec_ntheta, stsec_nphi)
+  real(dp) :: phpres_sigma(stsec_nv, stsec_nr, stsec_ntheta, stsec_nphi)
+  real(dp) :: phpres_tau(stsec_nv, stsec_nr, stsec_ntheta, stsec_nphi)
+  real(dp) :: phpres_flux(stsec_nv, stsec_nr, stsec_ntheta, stsec_nphi)
+  real(dp) :: phpres_ga(stsec_nr, stsec_ntheta, stsec_nphi)
 
 
 
@@ -22,7 +22,7 @@ contains
   function photo_pressure_ga(xs, rs) result(ga)
     
     use constants, only: AU
-    use params, only: r0, rt, dt
+    !use params, only: r0, rt
     use regnum, only: locate_stsec_index
 
     real(dp), intent(in) :: xs(3)   !< particle position relative to star
@@ -34,7 +34,7 @@ contains
     call locate_stsec_index(xs, rs, indr, indt, indp)
     
 !!$    if ( (indr > 0) .and. (indt > 0) .and. (indp > 0) ) then
-!!$       ga = ppres_ga(indr,indt,indp)
+!!$       ga = phpres_ga(indr,indt,indp)
 !!$    else
 !!$       ga = 0.0_dp
 !!$    end if
@@ -71,9 +71,9 @@ contains
 
     
     write(*,*) ""
-    write(*,*) "updating ionization rate"
+    write(*,*) "updating photo_pressure"
 
-    !
+    ! 
     v(0) = stsec_vmin
     do iv = 1, stsec_nv
        v(iv) = stsec_vmin + real(iv,dp)*stsec_delv
@@ -105,14 +105,14 @@ contains
           do iv = 1, stsec_nv
              forall(iv2=1:stsec_nv) ltcdf(iv2) = (atan((v(iv2)-vc(iv))/gamma_v) - atan((v(iv2-1)-vc(iv))/gamma_v))/pi
              !write(*,*) iv, sum(ltcdf)
-             ppres_sigma(iv,ir,it,ip) = sigma_v0*sum( phi_v(:)*ltcdf(:) )
+             phpres_sigma(iv,ir,it,ip) = sigma_v0*sum( phi_v(:)*ltcdf(:) )
           enddo
 
-          !ppres_sigma(:,ir,it,ip) = sigma_v0 * phi_v
-          ppres_tau(:,ir,it,ip) = 0.5_dp * ppres_sigma(:,ir,it,ip) * stsec_n(ir,it,ip) * stsec_delr
+          !phpres_sigma(:,ir,it,ip) = sigma_v0 * phi_v
+          phpres_tau(:,ir,it,ip) = 0.5_dp * phpres_sigma(:,ir,it,ip) * stsec_n(ir,it,ip) * stsec_delr
 
-          ppres_flux(:,ir,it,ip) = solarvals%flux * exp(-ppres_tau(:,ir,it,ip)) * (AU/rc)**2
-          ppres_ga(ir,it,ip) = sum( ppres_flux(:,ir,it,ip) * ppres_sigma(:,ir,it,ip) ) 
+          phpres_flux(:,ir,it,ip) = solarvals%flux * exp(-phpres_tau(:,ir,it,ip)) * (AU/rc)**2
+          phpres_ga(ir,it,ip) = sum( phpres_flux(:,ir,it,ip) * phpres_sigma(:,ir,it,ip) ) 
 
           do ir = 2, stsec_nr
              
@@ -127,23 +127,23 @@ contains
              do iv = 1, stsec_nv
                 forall(iv2=1:stsec_nv) ltcdf(iv2) = (atan((v(iv2)-vc(iv))/gamma_v) - atan((v(iv2-1)-vc(iv))/gamma_v))/pi
                 !write(*,*) iv, sum(ltcdf)
-                ppres_sigma(iv,ir,it,ip) = sigma_v0*sum( phi_v(:)*ltcdf(:) )
+                phpres_sigma(iv,ir,it,ip) = sigma_v0*sum( phi_v(:)*ltcdf(:) )
              enddo
 
-             !ppres_sigma(:,ir,it,ip) = sigma_v0 * phi_v
-             ppres_tau(:,ir,it,ip) = ppres_tau(:,ir-1,it,ip) &
-                  + 0.5_dp * (ppres_sigma(:,ir-1,it,ip)*stsec_n(ir-1,it,ip) &
-                  + ppres_sigma(:,ir,it,ip)*stsec_n(ir,it,ip) ) * stsec_delr
+             !phpres_sigma(:,ir,it,ip) = sigma_v0 * phi_v
+             phpres_tau(:,ir,it,ip) = phpres_tau(:,ir-1,it,ip) &
+                  + 0.5_dp * (phpres_sigma(:,ir-1,it,ip)*stsec_n(ir-1,it,ip) &
+                  + phpres_sigma(:,ir,it,ip)*stsec_n(ir,it,ip) ) * stsec_delr
 
-             ppres_flux(:,ir,it,ip) = solarvals%flux * exp(-ppres_tau(:,ir,it,ip)) * (AU/rc)**2
-             ppres_ga(ir,it,ip) = sum( ppres_flux(:,ir,it,ip) * ppres_sigma(:,ir,it,ip) ) 
+             phpres_flux(:,ir,it,ip) = solarvals%flux * exp(-phpres_tau(:,ir,it,ip)) * (AU/rc)**2
+             phpres_ga(ir,it,ip) = sum( phpres_flux(:,ir,it,ip) * phpres_sigma(:,ir,it,ip) ) 
 
           end do
        end do
     end do
     
 
-    ppres_ga = ppres_ga*(hplnk/lambda0/m_H)
+    phpres_ga = phpres_ga*(hplnk/lambda0/m_H)
     
     
   end subroutine update_photo_pressure
@@ -184,7 +184,7 @@ contains
     character(len=*), intent(in) :: filename   !< the filename 
 
     character(len=128) :: filename_ion
-    integer :: ir, it, ip
+!!$    integer :: ir, it, ip
 
     !
     filename_ion = filename(1:len_trim(filename)) // "_photoion.txt"
@@ -243,10 +243,10 @@ contains
     call hdf_create_group(loc_id, "photo_pres")
 
     !
-    call hdf_write_dataset(loc_id, "photo_pres/sigma", ppres_sigma)
-    call hdf_write_dataset(loc_id, "photo_pres/tau", ppres_tau)
-    call hdf_write_dataset(loc_id, "photo_pres/flux", ppres_flux)
-    call hdf_write_dataset(loc_id, "photo_pres/ga", ppres_ga)
+    call hdf_write_dataset(loc_id, "photo_pres/sigma", phpres_sigma)
+    call hdf_write_dataset(loc_id, "photo_pres/tau", phpres_tau)
+    call hdf_write_dataset(loc_id, "photo_pres/flux", phpres_flux)
+    call hdf_write_dataset(loc_id, "photo_pres/ga", phpres_ga)
 
 !!$    !
 !!$    call hdf_write_dataset(loc_id, "photo_pres/t_ion_thin", t_ion_thin)
