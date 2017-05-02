@@ -69,10 +69,12 @@ program xpmc
 
   ! init solution and forces
   call read_results(infile)
+  !stop "testing" 
 
   call update_photo_ionization()
-  call update_photo_pressure()
+  !stop "testing" 
 
+  call update_photo_pressure()
   !stop "testing" 
 
   !
@@ -224,13 +226,9 @@ subroutine print_stuff_init()
 
     real(dp) :: x(3), v(3), r, xs(3), rs
 
-    real(dp) :: E_0, E_final, E_error
-    integer :: E_error_count
-
     integer :: sum_escape, sum_return, sum_check, sum_ionize
     real(dp) :: n_escape, n_return, n_check, n_ionize
 
-    E_error_count = 0
     n_escape = 0.0_dp
     n_return = 0.0_dp
     n_check = 0.0_dp
@@ -251,32 +249,27 @@ subroutine print_stuff_init()
        do n = 1,N_particles
 
           !
-          call new_particle(x,v,r_vdf(i),r_vdf(i+1))
-
-          ! compute initial energy (over vt0**2) for error checking
-          !r = sqrt(sum(x(:)**2))
-          !E_0 = 0.5_dp*sum(v**2)/vt0**2 - lam0*r0/r
-
-          r = sqrt(sum(x(:)**2)) 
+          call new_particle(x, v, r_vdf(i), r_vdf(i+1))
+          r = sqrt(sum(x(:)**2))
+          
           xs = x
-          xs(1) = xs(1) + r_orbit
+          xs(1) = xs(1) + R_orbit
           rs = sqrt(sum(xs(:)**2))
-          E_0 = 0.5_dp*sum(v**2) &
-               - w_orbit*( ((x(1)+beta*R_orbit)*v(2)-x(2)*v(1)) &
-               + w_orbit*(0.5_dp*((x(1)+beta*R_orbit)**2+x(2)**2) &
-               + R_orbit**3*(alpha/r + beta/rs) ) )
+          
+!!$          ! compute initial energy (over vt0**2) for error checking
+!!$          !r = sqrt(sum(x(:)**2))
+!!$          !E_0 = 0.5_dp*sum(v**2)/vt0**2 - lam0*r0/r
+!!$          E_0 = 0.5_dp*sum(v**2) &
+!!$               - w_orbit*( ((x(1)+beta*R_orbit)*v(2)-x(2)*v(1)) &
+!!$               + w_orbit*(0.5_dp*((x(1)+beta*R_orbit)**2+x(2)**2) &
+!!$               + R_orbit**3*(alpha/r + beta/rs) ) )
 
-          if(E_0 .gt. 0.0_dp) then
-             !write(*,*) E_0, dot_product(x,v)
-             sum_check = sum_check + 1
-          endif
 
           !
           do step = 1,MAX_STEPS
 
              !
              call move_particle(x,v,r,xs,rs)
-
 
              !
              if (is_ionized(xs, rs)) then
@@ -286,7 +279,7 @@ subroutine print_stuff_init()
 
 #ifdef ONE_BODY
              ! partical escapes top
-             if (r .gt. rt) then
+             if (r > rt) then
                 !E_final = 0.5_dp*sum(v**2)/vt0**2 - lam0*r0/r
                 !write(*,*) E_0, E_final
                 !if (E_final .gt. 0.0_dp) then
@@ -297,13 +290,13 @@ subroutine print_stuff_init()
                 else
                    !write(*,*) 'reflected ', E_0
                    v(:) = v(:) - (2.0_dp*dot_product(v,x)/r**2)*x(:)
-                   CYCLE
+                   cycle
                 endif
              endif
 #endif
              
              ! particle returns below lb
-             if (r .le. r0) then
+             if (r < r0) then
 !!$                if (E_0 .gt. 0.0_dp) then
 !!$                   write(*,*) "shouldn't be returning"
 !!$                endif
@@ -321,21 +314,19 @@ subroutine print_stuff_init()
              write(*,*) "too long"
           endif
 
-          !
-          !E_final = 0.5_dp*sum(v**2)/vt0**2 - lam0*r0/r
-          
-          E_final = 0.5_dp*sum(v**2) &
-               - w_orbit*( ((x(1)+beta*R_orbit)*v(2)-x(2)*v(1)) &
-               + w_orbit*(0.5_dp*((x(1)+beta*R_orbit)**2+x(2)**2) &
-               + R_orbit**3*(alpha/r + beta/rs) ) )
-
-          E_error = (E_final-E_0)/E_0
-
-          !
-          if (ABS(E_error) .gt. 1d-6) then
-             !write(*,'(3ES12.4,F8.2)') E_0/vt0**2, E_final/vt0**2, E_error, r/r_planet
-             E_error_count = E_error_count + 1
-          endif
+!!$          !
+!!$          !E_final = 0.5_dp*sum(v**2)/vt0**2 - lam0*r0/r
+!!$          E_final = 0.5_dp*sum(v**2) &
+!!$               - w_orbit*( ((x(1)+beta*R_orbit)*v(2)-x(2)*v(1)) &
+!!$               + w_orbit*(0.5_dp*((x(1)+beta*R_orbit)**2+x(2)**2) &
+!!$               + R_orbit**3*(alpha/r + beta/rs) ) )
+!!$          E_error = (E_final-E_0)/E_0
+!!$
+!!$          !
+!!$          if (abs(E_error) > 1d-6) then
+!!$             !write(*,'(3ES12.4,F8.2)') E_0/vt0**2, E_final/vt0**2, E_error, r/r_planet
+!!$             E_error_count = E_error_count + 1
+!!$          endif
 
        enddo
 
@@ -343,7 +334,6 @@ subroutine print_stuff_init()
        call add_sums_to_results(w_vdf(i), all_views)
        n_escape = n_escape + real(sum_escape, dp)*w_vdf(i)
        n_return = n_return + real(sum_return, dp)*w_vdf(i)
-       n_check  = n_check  +  real(sum_check, dp)*w_vdf(i)
        n_ionize = n_ionize + real(sum_ionize, dp)*w_vdf(i)
 
 
@@ -358,10 +348,9 @@ subroutine print_stuff_init()
     write(*,'(A20,F10.5)') "returned: ", n_return/n_particles
     write(*,'(A20,F10.5)') "ionized: ", n_ionize/n_particles
     write(*,*) ""
-    write(*,'(A20,F10.5)') "double check: ", n_check/n_particles
+!!$    write(*,'(A20,F10.5)') "double check: ", n_check/n_particles
+!!$    write(*,'(A20,F10.5)') "energy error", DBLE(E_error_count)/(nstep_vdf*n_particles)
     write(*,*) ""
-    write(*,'(A20,F10.5)') "energy error", DBLE(E_error_count)/(nstep_vdf*n_particles)
-    write(*,*) 
 
 
   end subroutine sim_particles

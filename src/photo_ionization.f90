@@ -8,14 +8,14 @@ module photo_ionization
   implicit none
 
   !
-  real(dp) :: flux_avg(stsec_nr,stsec_ntheta,stsec_nphi)      !< average solar energy flux in each cell
-  real(dp) :: col_avg(stsec_nr,stsec_ntheta,stsec_nphi)       !< average column density in each cell
-  real(dp) :: t_ion_cell(stsec_nr,stsec_ntheta,stsec_nphi)    !< average ionization lifetime
-  real(dp) :: dP_ion_cell(stsec_nr,stsec_ntheta,stsec_nphi)   !< probabilty of ionization for a time step
+  real(dp) :: phion_flux(stsec_nr,stsec_ntheta,stsec_nphi)     !< average solar energy flux in each cell
+  real(dp) :: phion_coln(stsec_nr,stsec_ntheta,stsec_nphi)     !< average column density in each cell
+  real(dp) :: phion_t_ion(stsec_nr,stsec_ntheta,stsec_nphi)    !< average ionization lifetime
+  real(dp) :: phion_dP_ion(stsec_nr,stsec_ntheta,stsec_nphi)   !< probabilty of ionization for a time step
 
   !
-  real(dp) :: t_ion_thin    !< ionization lifetime at 1 AU without shielding
-  real(dp) :: dP_ion_thin   !< probability of ionization for each time-step at 1AU
+  real(dp) :: phion_t_ion_thin    !< ionization lifetime at 1 AU without shielding
+  real(dp) :: phion_dP_ion_thin   !< probability of ionization for each time-step at 1AU
 
 contains
 
@@ -26,8 +26,8 @@ contains
   function is_ionized(xs, rs)
 
     use constants, only: AU
-    use params, only: r0, rt, dt
-    use regnum, only: locate_stsec_index
+    use params, only: R_planet, R_orbit, dt
+    use regnum, only: locate_stsec_index, stsec_rmin, stsec_rmax
 
     logical :: is_ionized
     real(dp), intent(in) :: xs(3)   !< particle position relative to star
@@ -35,24 +35,44 @@ contains
 
     integer :: indr, indt, indp
 
-    real(dp) :: t_ion, dp, ran
+    real(dp) :: rho, t_ion, dp_ion, ran
 
 
+    !
+    ! compute dp_ion
+    !
     call locate_stsec_index(xs, rs, indr, indt, indp)
-    
-    if ( (indr > 0) .and. (indt > 0) .and. (indp > 0) ) then
-       t_ion = t_ion_cell(indr,indt,indp)
-       dp = dP_ion_cell(indr,indt,indp)
-    else
+
+    if ( (indt < 0) .or. (indp < 0) .or. (rs < stsec_rmin) ) then
        ! thin limit
-       t_ion = t_ion_thin * (rs/AU)**2
-       dp = 1-exp(-dt/t_ion)
-       !write(*,*) rs/AU, dp
+       t_ion = phion_t_ion_thin * (rs/AU)**2
+       dp_ion = 1-exp(-dt/t_ion)
+    else
+
+       rho = sqrt(xs(2)**2+xs(3)**2)
+       if ( (rs >= R_orbit) .and. (rho <= (R_planet/R_orbit)*rs) ) then
+          ! in shadow
+          dp_ion = 0.0_dp
+          !write(*,*) "here"
+       elseif (indr > 0) then
+          ! inside stec
+          t_ion = phion_t_ion(indr,indt,indp)
+          dp_ion = phion_dP_ion(indr,indt,indp)
+       else
+          ! need to include coln
+          t_ion = 1.0_dp/( phion_flux(stsec_nr,indt,indp) * (rs/stsec_rmax)**2 )
+          dp_ion = 1.0_dp - exp(-dt/t_ion)
+          !write(*,*) rs/AU, dp
+       endif
     endif
 
+
+    !
+    ! determine is_ionized
+    !
     call random_number(ran)
 
-    if (ran .lt. dp) then
+    if (ran <= dp_ion) then
        is_ionized = .true.
     else
        is_ionized = .false.
@@ -63,83 +83,36 @@ contains
   end function is_ionized
 
 
-!!$  !
-!!$  !> \brief initial ionization
-!!$  !
-!!$  subroutine init_ionization()
-!!$
-!!$    use constants, ONLY: c_0, AU
-!!$    use params, ONLY: F_ion, dt, R_orbit
-!!$    use ExtFiles, only: UVstruct, ReadUVstruct
-!!$
-!!$    !real(dp), parameter :: lam_min = 0.0_dp, lam_max = 95.0_dp
-!!$
-!!$    integer :: ilam
-!!$    type(uvstruct) :: solarvals
-!!$
-!!$    ! read in some external data sets
-!!$    call ReadUVstruct(solarvals)
-!!$    do ilam = 1,solarvals%nlam
-!!$       solarvals%sigma(ilam) = h2_xsec(c_0/solarvals%lam(ilam)*1.0d9)*1e-4
-!!$    end do
-!!$
-!!$
-!!$
-!!$
-!!$    t_ion_thin = 1.0_dp / (F_ion*sum(solarvals%flux*solarvals%sigma))
-!!$    dP_ion_thin = 1.0_dp - exp(-dt/t_ion_thin)
-!!$
-!!$    write(*,*) ""
-!!$    write(*,'(A30,ES12.4)') "average ionization cross section", sum(solarvals%sigma)/solarvals%nLam
-!!$    write(*,'(A30,ES12.4)') "avearage photon flux", sum(solarvals%flux)
-!!$    write(*,'(A30,ES12.4)') "t_ion_thin (at 1 Au)", t_ion_thin
-!!$    write(*,'(A30,ES12.4)') "dP_ion_thin", dp_ion_thin
-!!$    write(*,*) ""
-!!$
-!!$    t_ion_cell(:,:,:) = t_ion_thin*(AU/R_orbit)**2
-!!$
-!!$
-!!$  end subroutine init_ionization
-
-
-  !
   !>  \brief updates ionization rates based on new corona profile
-  !
+  !>
   !>  Assuming regnum::plrtp_n has been updated, the following are update
-  !>   - ::flux_avg
-  !>   - ::col_avg
-  !>   - ::t_ion_cell
-  !>   - ::dp_ion_cell
-  !>   - ::t_ion_thin
-  !>   - ::dp_ion_thin
-  !>  Uses Tommi's solution below simulation domain.
-  !
+  !>   - ::phion_flux
+  !>   - ::phion_coln
+  !>   - ::phion_t_ion
+  !>   - ::phion_dp_ion
+  !>   - ::phion_t_ion_thin
+  !>   - ::phion_dp_ion_thin
+  !>
   !>  \todo
   !>   - check for IEEE_INVALID_FLAG IEEE_DIVIDE_BY_ZERO
-  !
   subroutine update_photo_ionization()
 
     use constants, ONLY: AU, c_0, pi, hplnk, eV, E0
-    use params, ONLY: r_planet, r0, rt, r_orbit, F_ion, dt
+    use params, ONLY: r_planet, r0, r_orbit, F_ion, dt
     use regnum, ONLY: locate_stsec_index, stsec_n, stsec_rmin, stsec_thetamin, stsec_phimin, &
          stsec_delr, stsec_deltheta, stsec_delphi
 
     use ExtFiles, only: UVstruct, ReadUV_bins
     use subs, only: interp, gauleg
 
-    integer, parameter :: nLam = 92
-    integer :: il
-    real(dp) :: lambda(0:nLam), sig_gl(5), lam_gl(5), w_gl(5)
-    type(uvstruct) :: solarvals
-
-    integer :: ir, it, ip
-
-    real(dp) :: dA, x(3), r, theta, phi
-
-    real(dp) :: stsec_rb(0:stsec_nr), stsec_volume(stsec_nr,stsec_ntheta,stsec_nphi)
-
+    integer :: ir, it, ip, il
+    !real(dp) :: stsec_rb(0:stsec_nr), stsec_volume(stsec_nr,stsec_ntheta,stsec_nphi)
     real(dp) :: geom_ext(stsec_nr,stsec_ntheta,stsec_nphi)
     
+    integer, parameter :: nLam = 92
+    type(uvstruct) :: solarvals
+    real(dp) :: lambda(0:nLam), lam_gl(4), w_gl(4)
+
     
     integer :: MMR1, MMR2, MMT1, MMT2, MMP1, MMP2
     integer :: mr, mt, mp
@@ -148,57 +121,53 @@ contains
     integer, parameter :: nbref = 10
 
     
-
+    !
     write(*,*) ""
-    write(*,*) "updating ionization rate"
+    write(*,*) "updating photo_ionization"
 
-    ! compute lambda and get flux
-    do il = 0, nLam-1
+    
+    !
+    ! compute lambda, flux, and sigma
+    !
+    lambda(0) = 0.5e-9_dp
+    do il = 1, nLam-1
        lambda(il) = real(il,dp)*1e-9
     enddo
-    lambda(92) = hplnk*c_0/(E0*ev)
+    lambda(92) = hplnk*c_0/(E0*ev)  ! 91.16 nm
     call ReadUV_bins(lambda, solarvals)
 
-    ! compute sigma (using gaussian quadrature)
+    !stop "testing" 
+
     do il = 1, nLam
+       !solarvals%sigma(il) = h2_xsec(c_0/solarvals%lam(il))
        call gauleg(lambda(il-1), lambda(il), lam_gl, w_gl)
        solarvals%sigma(il) = sum(h2_xsec(c_0/lam_gl)*w_gl)/(lambda(il)-lambda(il-1))
     end do
-    
-!!$    do il = 1,solarvals%nlam
+!!$    do il = 1, solarvals%nlam
 !!$       write(*,'(F12.4,ES14.4,ES14.4)') solarvals%lam(il)/1e-9, solarvals%flux(il), solarvals%sigma(il)
 !!$    end do
-       
 
+    !stop "testing" 
+
+
+    !
     ! update thin limits
-    t_ion_thin = 1.0_dp / (F_ion*sum(solarvals%flux*solarvals%sigma))
-    dP_ion_thin = 1.0_dp - exp(-dt/t_ion_thin)
+    !
+    phion_t_ion_thin = 1.0_dp / (F_ion*sum(solarvals%flux*solarvals%sigma))
+    phion_dP_ion_thin = 1.0_dp - exp(-dt/phion_t_ion_thin)
 
     write(*,*) ""
     write(*,'(A40,ES12.4)') "average ionization cross section", sum(solarvals%flux*solarvals%sigma)/sum(solarvals%flux)
     write(*,'(A40,ES12.4)') "avearage photon flux", sum(solarvals%flux)*(AU/r_orbit)**2
-    write(*,'(A40,ES12.4)') "t_ion_thin (at 1 Au)", t_ion_thin
-    write(*,'(A40,ES12.4)') "t_ion_thin (at r_orbit)", t_ion_thin*(r_orbit/AU)**2
-    write(*,'(A40,ES12.4)') "dP_ion_thin", dp_ion_thin
+    write(*,'(A40,ES12.4)') "t_ion_thin (at 1 Au)", phion_t_ion_thin
+    write(*,'(A40,ES12.4)') "t_ion_thin (at r_orbit)", phion_t_ion_thin*(r_orbit/AU)**2
+    write(*,'(A40,ES12.4)') "dP_ion_thin", phion_dp_ion_thin
     write(*,*) ""
 
 
-    ! compute stsec_volume
-    do ir = 0, stsec_nr
-       stsec_rb(ir) = stsec_rmin + real(ir,dp)*stsec_delr
-    enddo
-    do ir = 1, stsec_nr
-       do it = 1, stsec_ntheta
-          do ip = 1, stsec_nphi
-             stsec_volume(ir,it,ip) = (stsec_rb(ir)**3-stsec_rb(ir-1)**3) * &
-                  (cos(stsec_thetamin+real(it-1,dp)*stsec_deltheta)-cos(stsec_thetamin+real(it,dp)*stsec_deltheta)) * &
-                  stsec_delphi/3.0_dp
-          enddo
-       enddo
-    enddo
-
-
+    !
     ! compute geom_ext (extinction due to planet
+    !
     MMR1 = floor((R_orbit-R0-stsec_rmin)/stsec_delr)
     MMR2 = floor((R_orbit-stsec_rmin)/stsec_delr)
     MMT1 = floor((pi/2.0_dp-R0/R_orbit-stsec_thetamin)/stsec_deltheta)
@@ -240,10 +209,14 @@ contains
     do mr = MMR2+1, stsec_nr
        geom_ext(mr,:,:) = geom_ext(MMR2,:,:)
     end do
+
+    !stop "testing" 
+
     
 
-
+    !
     ! compute flux, t_ion, dp_ion
+    !
     do ip = 1, stsec_nphi
        do it = 1, stsec_ntheta
 
@@ -251,11 +224,11 @@ contains
           ir = 1
 
           rc = stsec_rmin + (real(ir,dp)-0.5_dp)*stsec_delr
-          col_avg(ir,it,ip) = 0.5_dp*stsec_n(ir,it,ip)*stsec_delr
-          flux_avg(ir,it,ip) = sum( F_ion * solarvals%flux * solarvals%sigma &
-               * exp(-solarvals%sigma*col_avg(ir,it,ip)) ) * (AU/rc)**2
-          t_ion_cell(ir,it,ip) = 1.0_dp/flux_avg(ir,it,ip)
-          dp_ion_cell(ir,it,ip) = 1.0_dp - exp(-dt/t_ion_cell(ir,it,ip))
+          phion_coln(ir,it,ip) = 0.5_dp*stsec_n(ir,it,ip)*stsec_delr
+          phion_flux(ir,it,ip) = sum( F_ion * solarvals%flux * solarvals%sigma &
+               * exp(-solarvals%sigma*phion_coln(ir,it,ip)) ) * (AU/rc)**2
+          phion_t_ion(ir,it,ip) = 1.0_dp/phion_flux(ir,it,ip)
+          phion_dp_ion(ir,it,ip) = 1.0_dp - exp(-dt/phion_t_ion(ir,it,ip))
 
           ! 
           do ir = 2 , stsec_nr
@@ -263,19 +236,19 @@ contains
              if (geom_ext(ir,it,ip) > 0.0_dp) then
                 
                 rc = stsec_rmin + (real(ir,dp)-0.5_dp)*stsec_delr
-                col_avg(ir,it,ip) = col_avg(ir-1,it,ip) &
+                phion_coln(ir,it,ip) = phion_coln(ir-1,it,ip) &
                      + 0.5_dp*(stsec_n(ir-1,it,ip)+stsec_n(ir,it,ip))*stsec_delr
-                flux_avg(ir,it,ip) = sum( F_ion * solarvals%flux * solarvals%sigma &
-                     * exp(-solarvals%sigma*col_avg(ir,it,ip)) ) * (AU/rc)**2 !* geom_ext(ir,it,ip)
-                t_ion_cell(ir,it,ip) = 1.0_dp/flux_avg(ir,it,ip)
-                dp_ion_cell(ir,it,ip) = 1.0_dp - exp(-dt/t_ion_cell(ir,it,ip))
+                phion_flux(ir,it,ip) = sum( F_ion * solarvals%flux * solarvals%sigma &
+                     * exp(-solarvals%sigma*phion_coln(ir,it,ip)) ) * (AU/rc)**2 
+                phion_t_ion(ir,it,ip) = 1.0_dp/phion_flux(ir,it,ip)
+                phion_dp_ion(ir,it,ip) = 1.0_dp - exp(-dt/phion_t_ion(ir,it,ip))
 
              else
 
-                col_avg(ir,it,ip) = 1.0e50_dp
-                flux_avg(ir,it,ip) = 0.0_dp
-                t_ion_cell(ir,it,ip) = 1.0e50_dp
-                dp_ion_cell(ir,it,ip) = 0.0_dp
+                phion_coln(ir,it,ip) = 1.0e50_dp
+                phion_flux(ir,it,ip) = 0.0_dp
+                phion_t_ion(ir,it,ip) = 1.0e50_dp
+                phion_dp_ion(ir,it,ip) = 0.0_dp
 
              end if
                           
@@ -283,14 +256,22 @@ contains
        end do
     end do
 
-!!$    where (flux_avg > 0.0_dp)
-!!$       t_ion_cell = 1.0_dp/flux_avg
-!!$       dp_ion_cell = 1.0_dp - exp(-dt/t_ion_cell)
-!!$    elsewhere
-!!$       t_ion_cell = 1.0e50_dp
-!!$       dp_ion_cell = 0.0_dp
-!!$    end where
 
+    
+!!$    ! compute stsec_volume
+!!$    do ir = 0, stsec_nr
+!!$       stsec_rb(ir) = stsec_rmin + real(ir,dp)*stsec_delr
+!!$    enddo
+!!$    do ir = 1, stsec_nr
+!!$       do it = 1, stsec_ntheta
+!!$          do ip = 1, stsec_nphi
+!!$             stsec_volume(ir,it,ip) = (stsec_rb(ir)**3-stsec_rb(ir-1)**3) * &
+!!$                  (cos(stsec_thetamin+real(it-1,dp)*stsec_deltheta)-cos(stsec_thetamin+real(it,dp)*stsec_deltheta)) * &
+!!$                  stsec_delphi/3.0_dp
+!!$          enddo
+!!$       enddo
+!!$    enddo
+!!$
 !!$    do ip = 1, stsec_nphi
 !!$       do it = 1, stsec_ntheta
 !!$
@@ -349,9 +330,7 @@ contains
 !!$ ****************************************************************************
 
 
-  !
   !>  \brief writes ionization arrays to file
-  !
   subroutine write_photo_ionization(filename, groupname)
 
     character(len=*), intent(in) :: filename   !< the filename    
@@ -372,11 +351,9 @@ contains
   end subroutine write_photo_ionization
 
 
-  !
   !>  \brief writes ionization arrays to text file
-  !
-  !>  columns are t_ion_cell, flux_avg, col_avg
-  !
+  !>
+  !>  columns are phion_coln, phion_flux, phion_t_ion
   subroutine write_photo_ionization_txt(filename)
 
     character(len=*), intent(in) :: filename   !< the filename 
@@ -393,18 +370,16 @@ contains
     do ir = 1, stsec_nr
        do it = 1, stsec_ntheta
           do ip = 1, stsec_nphi
-             write(300,'(11ES15.7)') t_ion_cell(ir,it,ip), flux_avg(ir,it,ip), col_avg(ir,it,ip)
+             write(300,'(11ES15.7)') phion_coln(ir,it,ip), phion_flux(ir,it,ip), phion_t_ion(ir,it,ip)
           enddo
        enddo
     enddo
-    close(UNIT=300)
+    close(unit=300)
 
   end subroutine write_photo_ionization_txt
 
 
-  !
   !>  \brief write ionization to hdf5 file
-  !
   subroutine write_photo_ionization_hdf(filename, groupname)
 
     use hdf5_utils
@@ -441,14 +416,14 @@ contains
     call hdf_create_group(loc_id, "photo_ion")
 
     !
-    call hdf_write_dataset(loc_id, "photo_ion/t_ion", t_ion_cell)
-    call hdf_write_dataset(loc_id, "photo_ion/dp_ion", dP_ion_cell)
-    call hdf_write_dataset(loc_id, "photo_ion/flux_avg", flux_avg)
-    call hdf_write_dataset(loc_id, "photo_ion/col_avg", col_avg)
+    call hdf_write_dataset(loc_id, "photo_ion/flux_avg", phion_flux)
+    call hdf_write_dataset(loc_id, "photo_ion/col_avg", phion_coln)
+    call hdf_write_dataset(loc_id, "photo_ion/t_ion", phion_t_ion)
+    call hdf_write_dataset(loc_id, "photo_ion/dp_ion", phion_dP_ion)
 
     !
-    call hdf_write_dataset(loc_id, "photo_ion/t_ion_thin", t_ion_thin)
-    call hdf_write_dataset(loc_id, "photo_ion/dp_ion_thin", dP_ion_thin)
+    call hdf_write_dataset(loc_id, "photo_ion/t_ion_thin", phion_t_ion_thin)
+    call hdf_write_dataset(loc_id, "photo_ion/dp_ion_thin", phion_dP_ion_thin)
     
     
     if (len_trim(groupname) > 0) then

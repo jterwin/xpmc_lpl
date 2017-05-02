@@ -244,7 +244,7 @@ def plot_photo_ion(filename, groupname, save_figures=False):
 
     Rm = r[-1]
 
-    if False:
+    if True:
         fig, axs = plt.subplots(2, 2, sharex=True, sharey=True)
 
         # coln
@@ -279,7 +279,7 @@ def plot_photo_ion(filename, groupname, save_figures=False):
         fig.colorbar(pc, ax=axs[1,1], extend='min')
         axs[1,1].set_title('dp-ion in x-y plane')
 
-    if True:
+    if False:
 
         fig, ax = plt.subplots(figsize=(5,5))
 
@@ -290,8 +290,8 @@ def plot_photo_ion(filename, groupname, save_figures=False):
         ax.axis('equal')
     
     if save_figures:
-        print('saving images/ionization')
-        fig.savefig('images/ionization')
+        print('saving images/photo_ionization')
+        fig.savefig('images/photo_ionization')
 
   
 def plot_photo_pres(filename, groupname, save_figures=False):
@@ -367,9 +367,9 @@ def plot_photo_pres(filename, groupname, save_figures=False):
 
         fig, ax = plt.subplots(figsize=(5,5))
         pc = ax.pcolormesh(x, y, ga/(GM/R_planet**2/rmesh[:-1,:-1]**2),
-                                     norm=LogNorm(vmin=1e-4))
+                                     norm=LogNorm(vmin=1e-3))
         fig.colorbar(pc, extend='min')
-        ax.set_title('ga/F in x-y plane')
+        ax.set_title(r'$g/F_\ast$ in x-y plane')
 
         
     if save_figures:
@@ -415,8 +415,10 @@ def plot_plxyz_coln(filename, groupname, save_figures=False):
     if True:
         # column density in xy plane (plotted with orbit)
         fig, ax = plt.subplots()
-        #pc = ax.pcolormesh(x, y, colnxy, norm=LogNorm(vmin = 1e19, clip=True) )
-        pc = ax.pcolormesh(x, y, colnxy, norm=LogNorm() )
+        
+        val_masked = np.ma.masked_where(colnxy < 1.0e18, colnxy)
+        pc = ax.pcolormesh(x, y, val_masked, norm=LogNorm(vmin = 1e19) )
+        #pc = ax.pcolormesh(x, y, colnxy, norm=LogNorm() )
 
         #pc.cmap.set_over('k')
         ax.add_patch(patches.Circle((0,0), 1, facecolor='gray'))
@@ -596,7 +598,7 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
     #print(fluxc)
 
     
-    if True:
+    if False:
         # column density in yz plane (plotted with sun)
         fig, ax = plt.subplots()
         pc = ax.pcolormesh(y, z, np.sum(colnv,axis=2)*dv, norm=LogNorm(vmin = 1e18) )
@@ -722,7 +724,7 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
         ax.plot(L*np.cos(t), L*np.sin(t), 'k:')
         ax.add_patch(patches.Circle((0,0), 1, facecolor='k'))
 
-        ax.set_title('Tau in the yz plane')
+        ax.set_title('$\\bar{\\tau}_v$')
         ax.set_xlabel('$y$/$R_p$')
         ax.set_ylabel('$z$/$R_p$')
 
@@ -730,6 +732,61 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
             print('saving images/staryz_colnv_tau')
             fig.savefig('images/staryz_colnv_tau')
 
+    if True:
+        
+        indz = np.searchsorted(z, 0.0)
+        print(indz, z[indz-1], z[indz])
+        indy2 = np.searchsorted(y, 2.0)
+        print(indy2, y[indy2-1], y[indy2])
+        indy4 = np.searchsorted(y, 4.0)
+        print(indy4, y[indy4-1], y[indy4])
+        indy6 = np.searchsorted(y, 6.0)
+        print(indy6, y[indy6-1], y[indy6])
+
+        fig, ax = plt.subplots(figsize=(5,5))
+        ax.plot(vc/1e3, sigma_v0*colnv[indz,indy2,:], 'C0--')
+        ax.plot(vc/1e3, sigma_v0*colnv[indz,indy4,:], 'C1--')
+        ax.plot(vc/1e3, sigma_v0*colnv[indz,indy6,:], 'C2--')
+        ax.plot(vc/1e3, sigma_v0*colnvb[indz,indy2,:], 'C0', label='$y=2R_p$')
+        ax.plot(vc/1e3, sigma_v0*colnvb[indz,indy4,:], 'C1', label='$y=4R_p$')
+        ax.plot(vc/1e3, sigma_v0*colnvb[indz,indy6,:], 'C2', label='$y=6R_p$')
+
+        ax.set_yscale('log')
+        ax.legend()
+
+        ax.set_xlabel('$v ($km s$^{-1})$')
+        ax.set_title('$\\tau_v(y,z)$')
+
+        if save_figures:
+            fig.savefig('images/staryz_tauvyz_a')
+
+    if True:
+        
+        indz = np.searchsorted(z, 0.0)
+        print(indz, z[indz-1], z[indz])
+        indy2 = np.searchsorted(y, -2.0)
+        print(indy2, y[indy2-1], y[indy2])
+        indy4 = np.searchsorted(y, -4.0)
+        print(indy4, y[indy4-1], y[indy4])
+        indy6 = np.searchsorted(y, -6.0)
+        print(indy6, y[indy6-1], y[indy6])
+
+        fig, ax = plt.subplots(figsize=(5,5))
+        ax.plot(vc/1e3, sigma_v0*colnv[indz,indy2,:], 'C0--')
+        ax.plot(vc/1e3, sigma_v0*colnv[indz,indy4,:], 'C1--')
+        ax.plot(vc/1e3, sigma_v0*colnv[indz,indy6,:], 'C2--')
+        ax.plot(vc/1e3, sigma_v0*colnvb[indz,indy2,:], 'C0', label='$y=2R_p$')
+        ax.plot(vc/1e3, sigma_v0*colnvb[indz,indy4,:], 'C1', label='$y=4R_p$')
+        ax.plot(vc/1e3, sigma_v0*colnvb[indz,indy6,:], 'C2', label='$y=6R_p$')
+
+        ax.set_yscale('log')
+        ax.legend()
+
+        ax.set_xlabel('$v ($km s$^{-1})$')
+        ax.set_title('$\\tau_v(y,z)$')
+
+        if save_figures:
+            fig.savefig('images/staryz_tauvyz_b')
 
 def plot_startran_coln(filename, groupname, save_figures=False):
     """ Plots the column densities in the different plxyz views

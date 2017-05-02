@@ -19,9 +19,9 @@ all: gnu
 ifeq (gnu,$(findstring gnu,$(MAKECMDGOALS)))
   FC = gfortran
 
-  FFLAGS = -O3 -fimplicit-none
-  #FFLAGS = -O0 -Wall -fcheck=all
-  #FFLAGS = -O0 -Wall -Wextra -Wimplicit-interface -fPIC -fmax-errors=1 -fcheck=all -fbacktrace
+  #FFLAGS = -O3 
+  #FFLAGS = -O0 -Wall -fcheck=all -fimplicit-none
+  FFLAGS = -O0 -Wall -Wextra -Wimplicit-interface -fPIC -fmax-errors=1 -fcheck=all -fbacktrace
   #FFLAGS = -O3 -Wall -Wextra -Wimplicit-interface -fcheck=all -fbacktrace -ffpe-trap=zero,overflow,underflow,denormal  -std=f2008
 
   FFLAGS += -J$(SRCDIR)
