@@ -238,8 +238,8 @@ contains
 
 !!$    use regnum, only: plrtp_n, plrtp_t
     use regnum, only: stsec_nr, stsec_ntheta, stsec_nphi, stsec_nv
-    use photo_ionization, only: t_ion_thin, t_ion_cell, dp_ion_cell, flux_avg, col_avg
-    use photo_pressure, only: ppres_ga
+    use photo_ionization, only: phion_t_ion_thin, phion_t_ion, phion_dp_ion, phion_flux, phion_coln
+    use photo_pressure, only: phpres_ga
 
     integer :: root
     integer :: ncells, ncells_v
@@ -249,21 +249,21 @@ contains
     ncells = stsec_nr*stsec_ntheta*stsec_nphi
     ncells_v = ncells*stsec_nv
 
-    write(*,*) taskid, t_ion_thin
+    write(*,*) taskid, phion_t_ion_thin
     
 !!$    call MPI_Bcast(plrtp_n, ncells, MPI_DOUBLE_PRECISION, root, MPI_COMM_WORLD, ierr)
 !!$    call MPI_Bcast(plrtp_t, ncells4, MPI_DOUBLE_PRECISION, root, MPI_COMM_WORLD, ierr)
     
-    call MPI_Bcast(t_ion_thin,       1, MPI_DOUBLE_PRECISION, root, MPI_COMM_WORLD, ierr)
-    call MPI_Bcast(t_ion_cell,  ncells, MPI_DOUBLE_PRECISION, root, MPI_COMM_WORLD, ierr)
-    call MPI_Bcast(dp_ion_cell, ncells, MPI_DOUBLE_PRECISION, root, MPI_COMM_WORLD, ierr)
-    call MPI_Bcast(flux_avg, ncells, MPI_DOUBLE_PRECISION, root, MPI_COMM_WORLD, ierr)
-    call MPI_Bcast(col_avg, ncells, MPI_DOUBLE_PRECISION, root, MPI_COMM_WORLD, ierr)
+    call MPI_Bcast(phion_t_ion_thin,  1, MPI_DOUBLE_PRECISION, root, MPI_COMM_WORLD, ierr)
+    call MPI_Bcast(phion_t_ion,  ncells, MPI_DOUBLE_PRECISION, root, MPI_COMM_WORLD, ierr)
+    call MPI_Bcast(phion_dp_ion, ncells, MPI_DOUBLE_PRECISION, root, MPI_COMM_WORLD, ierr)
+    call MPI_Bcast(phion_flux,   ncells, MPI_DOUBLE_PRECISION, root, MPI_COMM_WORLD, ierr)
+    call MPI_Bcast(phion_coln,   ncells, MPI_DOUBLE_PRECISION, root, MPI_COMM_WORLD, ierr)
 
     
-    call MPI_Bcast(ppres_ga,  ncells, MPI_DOUBLE_PRECISION, root, MPI_COMM_WORLD, ierr)
+    call MPI_Bcast(phpres_ga,    ncells, MPI_DOUBLE_PRECISION, root, MPI_COMM_WORLD, ierr)
     
-    write(*,*) taskid, t_ion_thin
+    write(*,*) taskid, phion_t_ion_thin
 
   end subroutine my_bcast
 
