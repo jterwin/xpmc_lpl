@@ -1447,7 +1447,7 @@ contains
 
     ! write datasets: stsec_n
     call hdf_write_dataset(loc_id, "stsec/n", stsec_n)
-    call hdf_write_dataset(loc_id, "stsec/nv", stsec_n)
+    call hdf_write_dataset(loc_id, "stsec/nv", stsec_nvx)
 
 
     
@@ -1603,7 +1603,7 @@ contains
     
     ! read datasets: stsec_n
     call hdf_read_dataset(loc_id, "stsec/n", stsec_n)
-    call hdf_read_dataset(loc_id, "stsec/nv", stsec_n)
+    call hdf_read_dataset(loc_id, "stsec/nv", stsec_nvx)
 
 
   end subroutine read_results_hdf

@@ -335,7 +335,7 @@ def plot_photo_pres(filename, groupname, save_figures=False):
 
     Rm = r[-1]
 
-    if False:
+    if True:
         fig, axs = plt.subplots(2, 2, sharex=True, sharey=True)
         
         #pc = axs[0,0].pcolormesh(x, y, tau[:,:,12], norm=Normalize(vmin=0.0,vmax=10.0))
@@ -346,7 +346,7 @@ def plot_photo_pres(filename, groupname, save_figures=False):
         axs[0,0].set_title('tau-avg in x-y plane')
 
         
-        pc = axs[0,1].pcolormesh(x, y, flux.sum(axis=2), norm=LogNorm())
+        pc = axs[0,1].pcolormesh(x, y, flux.sum(axis=2), norm=LogNorm(vmin=1e17))
         fig.colorbar(pc, ax=axs[0,1], extend='max')
         axs[0,1].set_title('flux in x-y plane')
 
@@ -363,7 +363,7 @@ def plot_photo_pres(filename, groupname, save_figures=False):
 
 
         
-    if True:
+    if False:
 
         fig, ax = plt.subplots(figsize=(5,5))
         pc = ax.pcolormesh(x, y, ga/(GM/R_planet**2/rmesh[:-1,:-1]**2),

@@ -21,7 +21,7 @@ contains
 
   function photo_pressure_ga(xs, rs) result(ga)
     
-    use constants, only: AU
+    !use constants, only: AU
     !use params, only: r0, rt
     use regnum, only: locate_stsec_index
 
@@ -54,7 +54,7 @@ contains
   subroutine update_photo_pressure()
 
     use constants, only: c_0, AU, hplnk, m_H, rkb, pi
-    use params, only: lambda0, sigma_v0, gamma_v, T0
+    use params, only: lambda0, sigma_v0, gamma_v, T0, R0, R_orbit, R_planet
     use regnum, only: stsec_rmin, stsec_delr, stsec_thetamin, stsec_deltheta, &
          stsec_phimin, stsec_delphi, stsec_vmin, stsec_delv, stsec_n, stsec_nvx
     use ExtFiles, only: UVstruct, ReadUV_bins
@@ -69,12 +69,21 @@ contains
     integer :: iv, ir, it, ip, iv2
     real(dp) :: rc
 
+    real(dp) :: geom_ext(stsec_nr,stsec_ntheta,stsec_nphi)
+    integer :: MMR1, MMR2, MMT1, MMT2, MMP1, MMP2
+    integer :: mr, mt, mp
+    real(dp) :: rmin, tmin, pmin, rsc, thetac, phic, xc, yc, zc
+    integer :: acount
+    integer, parameter :: nbref = 10
+
     
     write(*,*) ""
     write(*,*) "updating photo_pressure"
 
     
-    ! 
+    !
+    ! compute lambda, flux, and phi_v0
+    !
     v(0) = stsec_vmin
     do iv = 1, stsec_nv
        v(iv) = stsec_vmin + real(iv,dp)*stsec_delv
@@ -93,9 +102,51 @@ contains
 !!$    end do
 
 
-    ! colnvb
+    !
+    ! compute geom_ext (extinction due to planet
+    !
+    MMR1 = floor((R_orbit-R0-stsec_rmin)/stsec_delr)
+    MMR2 = floor((R_orbit-stsec_rmin)/stsec_delr)
+    MMT1 = floor((pi/2.0_dp-R0/R_orbit-stsec_thetamin)/stsec_deltheta)
+    MMT2 = floor((pi/2.0_dp+R0/R_orbit-stsec_thetamin)/stsec_deltheta)
+    MMP1 = floor((-R0/R_orbit-stsec_phimin)/stsec_delphi)
+    MMP2 = floor(( R0/R_orbit-stsec_phimin)/stsec_delphi)
 
+    geom_ext(:,:,:) = 1.0_dp
+    
+    do mp = MMP1, MMP2
+       do mt = MMT1, MMT2
+          do mr = MMR1, MMR2
+             rmin = stsec_rmin + real(mr-1,dp)*stsec_delr
+             tmin = stsec_thetamin + real(mt-1,dp)*stsec_deltheta
+             pmin = stsec_phimin   + real(mp-1,dp)*stsec_delphi
+             acount = 0
+             do it = 1, nbref
+                do ip = 1, nbref
+                   rsc    = min(rmin + stsec_delr/real(nbref,dp), R_orbit)
+                   thetac = tmin + (real(it,dp)-0.5)*stsec_deltheta/real(nbref,dp)
+                   phic   = pmin + (real(ip,dp)-0.5)*stsec_delphi/real(nbref,dp)
+                   xc = rsc*sin(thetac)*cos(phic) - R_orbit
+                   yc = rsc*sin(thetac)*sin(phic)
+                   zc = rsc*cos(thetac)
+                   if (xc**2+yc**2+zc**2 > R_planet**2) then
+                      acount = acount + 1
+                   end if
+                end do
+             end do
+             geom_ext(mr,mt,mp) = real(acount)/nbref**2
+          end do
+       end do
+    end do
 
+    do mr = MMR2+1, stsec_nr
+       geom_ext(mr,:,:) = geom_ext(MMR2,:,:)
+    end do
+    
+
+    !
+    ! compute flux, ga, tau, sigma
+    !
     do ip = 1, stsec_nphi
        do it = 1, stsec_ntheta
 
@@ -121,9 +172,8 @@ contains
           phpres_ga(ir,it,ip) = sum( phpres_flux(:,ir,it,ip) * phpres_sigma(:,ir,it,ip) ) 
 
           do ir = 2, stsec_nr
-             
-             rc = stsec_rmin + (real(ir,dp)-0.5_dp)*stsec_delr
 
+             ! update sigma
              if (stsec_n(ir,it,ip) > 0.0_dp) then
                 phi_v = stsec_nvx(:,ir,it,ip) / stsec_n(ir,it,ip)
              else
@@ -136,13 +186,25 @@ contains
                 phpres_sigma(iv,ir,it,ip) = sigma_v0*sum( phi_v(:)*ltcdf(:) )
              enddo
              !phpres_sigma(:,ir,it,ip) = sigma_v0 * phi_v
-             
-             phpres_tau(:,ir,it,ip) = phpres_tau(:,ir-1,it,ip) &
-                  + 0.5_dp * (phpres_sigma(:,ir-1,it,ip)*stsec_n(ir-1,it,ip) &
-                  + phpres_sigma(:,ir,it,ip)*stsec_n(ir,it,ip) ) * stsec_delr
 
-             phpres_flux(:,ir,it,ip) = solarvals%flux * exp(-phpres_tau(:,ir,it,ip)) * (AU/rc)**2
-             phpres_ga(ir,it,ip) = sum( phpres_flux(:,ir,it,ip) * phpres_sigma(:,ir,it,ip) ) 
+             ! update tau, flux, and ga
+             if (geom_ext(ir,it,ip) > 0.0_dp) then
+
+                rc = stsec_rmin + (real(ir,dp)-0.5_dp)*stsec_delr
+
+                phpres_tau(:,ir,it,ip) = phpres_tau(:,ir-1,it,ip) &
+                     + 0.5_dp * (phpres_sigma(:,ir-1,it,ip)*stsec_n(ir-1,it,ip) &
+                     + phpres_sigma(:,ir,it,ip)*stsec_n(ir,it,ip) ) * stsec_delr
+                phpres_flux(:,ir,it,ip) = solarvals%flux * exp(-phpres_tau(:,ir,it,ip)) * (AU/rc)**2
+                phpres_ga(ir,it,ip) = sum( phpres_flux(:,ir,it,ip) * phpres_sigma(:,ir,it,ip) )
+
+             else
+
+                phpres_tau(:,ir,it,ip) = 1.0e50_dp
+                phpres_flux(:,ir,it,ip) = 0.0_dp
+                phpres_ga(ir,it,ip) = 0.0_dp
+                
+             end if
 
           end do
        end do
