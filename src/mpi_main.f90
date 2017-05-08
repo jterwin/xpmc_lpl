@@ -297,19 +297,20 @@ contains
     real(dp) :: startran2_colnv(startran_nv, startran_ny, startran_nz, startran_ntrans)
 
     !
-    integer :: ncells
-    
+    integer :: ncells, ncells_v
+
     
     ! plrtp
     ncells = plrtp_nr*plrtp_ntheta*plrtp_nphi
-    call mpi_reduce(plrtp_n, plrtp2_n, ncells, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
-    call mpi_reduce(plrtp_v, plrtp2_v, ncells*3, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+    call mpi_reduce( plrtp_n,  plrtp2_n,   ncells, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+    call mpi_reduce( plrtp_v,  plrtp2_v, ncells*3, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
     call mpi_reduce(plrtp_v2, plrtp2_v2, ncells*3, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
 
     ! stsec
     ncells = stsec_nr*stsec_ntheta*stsec_nphi
-    call mpi_reduce(stsec_n, stsec2_n, ncells, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
-    call mpi_reduce(stsec_nvx, stsec2_nvx, ncells*stsec_nv, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+    ncells_v = ncells*stsec_nv
+    call mpi_reduce(  stsec_n,   stsec2_n,   ncells, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+    call mpi_reduce(stsec_nvx, stsec2_nvx, ncells_v, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
 
     ! plxyz
     call mpi_reduce(plxyz_colnxy, plxyz2_colnxy, plxyz_nx*plxyz_ny, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
@@ -318,13 +319,15 @@ contains
 
     ! staryz
     ncells = staryz_ny*staryz_nz
-    call mpi_reduce(staryz_coln, staryz2_coln, ncells, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
-    call mpi_reduce(staryz_colnv, staryz2_colnv, ncells*staryz_nv, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+    ncells_v = ncells*staryz_nv
+    call mpi_reduce( staryz_coln,  staryz2_coln,   ncells, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+    call mpi_reduce(staryz_colnv, staryz2_colnv, ncells_v, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
 
     ! startran
     ncells = startran_ny*startran_nz*startran_ntrans
-    call mpi_reduce(startran_coln, startran2_coln, ncells, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
-    call mpi_reduce(startran_colnv, startran2_colnv, ncells*startran_nv, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+    ncells_v = ncells*startran_nv
+    call mpi_reduce( startran_coln,  startran2_coln,   ncells, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
+    call mpi_reduce(startran_colnv, startran2_colnv, ncells_v, MPI_DOUBLE_PRECISION, MPI_sum, 0, MPI_COMM_WORLD, ierr)
     
 
     ! compute the average
