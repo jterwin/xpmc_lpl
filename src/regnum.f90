@@ -1436,14 +1436,16 @@ contains
     call hdf_create_group(loc_id, "stsec")
 
     ! write r, theta, phi
-    allocate( r(0:stsec_nr), theta(0:stsec_ntheta), phi(0:stsec_nphi) )
+    allocate( r(0:stsec_nr), theta(0:stsec_ntheta), phi(0:stsec_nphi), v(0:stsec_nv) )
     forall (ii = 0:stsec_nr)         r(ii) = stsec_rmin     + real(ii,dp)*stsec_delr
     forall (ii = 0:stsec_ntheta) theta(ii) = stsec_thetamin + real(ii,dp)*stsec_deltheta
     forall (ii = 0:stsec_nphi)     phi(ii) = stsec_phimin   + real(ii,dp)*stsec_delphi
+    forall (ii = 0:stsec_nv)         v(ii) = stsec_vmin     + real(ii,dp)*stsec_delv
     call hdf_write_dataset(loc_id, "stsec/r", r)
     call hdf_write_dataset(loc_id, "stsec/theta", theta)
     call hdf_write_dataset(loc_id, "stsec/phi", phi)
-    deallocate( r, theta, phi )
+    call hdf_write_dataset(loc_id, "stsec/v", v)
+    deallocate( r, theta, phi, v )
 
     ! write datasets: stsec_n
     call hdf_write_dataset(loc_id, "stsec/n", stsec_n)

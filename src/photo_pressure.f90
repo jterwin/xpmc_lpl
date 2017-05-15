@@ -1,6 +1,18 @@
-!
-!>  \brief compute the force due to scattering of Lyman-alpha
-!
+!>  \brief compute the radiation pressure due to scattering of Lyman-alpha
+!>
+!>  Given a stellar photon flux per area per velocity \f$ F_v(v) \f$,
+!>  the absorption rate at some velocity is
+!>  \f[ g_v(r) = \int \sigma_{v0} \phi_v(v^\prime-v) F_v(r,v^\prime) \exp -\tau_v(r,v^\prime) dv^\prime \f]
+!>  where \f$ \sigma_{v0} \f$ is the absorption strength, 
+!>  \f$ \phi_v \f$ is a Lorentzian profile with parameter \f$ \gamma_v \f$,
+!>  and \f$ \tau_v(v) \f$ is the optical depth
+!>  along the line of sight to the star.
+!>
+!>  The force of the radiation pressure is then computed as \f$ g_v \frac{h}{\lambda_0} \f$.
+!>
+!>  \f[ \sigma_{v0} = \frac{e^2 \lambda_0}{4 \pi \epsilon_0 m_e c} f_0 \f]
+!>  \f[ \gamma_v = \frac{A_0}{4 \pi} \lambda_0 \f]
+!>  \f[ \tau_v(r) = \int_0^r \int_{-\infty}^\infty \sigma_{v0} \phi_v(v^\prime-v) n_v(r^\prime, v^\prime) dv^\prime dr^\prime \f]
 module photo_pressure
 
   use constants, only: dp
@@ -9,17 +21,16 @@ module photo_pressure
   implicit none
 
 
-  real(dp) :: phpres_sigma(stsec_nv, stsec_nr, stsec_ntheta, stsec_nphi)
-  real(dp) :: phpres_tau(stsec_nv, stsec_nr, stsec_ntheta, stsec_nphi)
-  real(dp) :: phpres_flux(stsec_nv, stsec_nr, stsec_ntheta, stsec_nphi)
-  real(dp) :: phpres_ga(stsec_nr, stsec_ntheta, stsec_nphi)
-
-
+  real(dp) :: phpres_sigma(stsec_nv, stsec_nr, stsec_ntheta, stsec_nphi)   !< broadened absorption cross section
+  real(dp) :: phpres_tau(stsec_nv, stsec_nr, stsec_ntheta, stsec_nphi)     !< optical depth from star
+  real(dp) :: phpres_flux(stsec_nv, stsec_nr, stsec_ntheta, stsec_nphi)    !< photon flux
+  real(dp) :: phpres_ga(stsec_nv, stsec_nr, stsec_ntheta, stsec_nphi)      !< absorption rate
+  real(dp) :: phpres_beta(stsec_nv, stsec_nr, stsec_ntheta, stsec_nphi)    !< ratio of radiation pressure to stellar gravity
 
 contains
 
 
-  function photo_pressure_ga(xs, rs) result(ga)
+  function photo_pressure_beta(xs, rs) result(beta)
     
     !use constants, only: AU
     !use params, only: r0, rt
@@ -27,7 +38,7 @@ contains
 
     real(dp), intent(in) :: xs(3)   !< particle position relative to star
     real(dp), intent(in) :: rs      !< distance from star
-    real(dp) :: ga
+    real(dp) :: beta
     
     integer :: indr, indt, indp
 
@@ -39,11 +50,11 @@ contains
 !!$       ga = 0.0_dp
 !!$    end if
 
-    ga = 0.0_dp
+    beta = 0.0_dp
     
     return
 
-  end function photo_pressure_ga
+  end function photo_pressure_beta
   
   !
   !>  \brief updates the force arrays
@@ -53,18 +64,19 @@ contains
   !
   subroutine update_photo_pressure()
 
-    use constants, only: c_0, AU, hplnk, m_H, rkb, pi
-    use params, only: lambda0, sigma_v0, gamma_v, T0, R0, R_orbit, R_planet
+    use constants, only: AU, parsec, c_0, hplnk, m_H, pi, Gcnst
+    use params, only: lambda0, sigma_v0, gamma_v, vt0, R0, R_orbit, R_planet, M_star
     use regnum, only: stsec_rmin, stsec_delr, stsec_thetamin, stsec_deltheta, &
          stsec_phimin, stsec_delphi, stsec_vmin, stsec_delv, stsec_n, stsec_nvx
-    use ExtFiles, only: UVstruct, ReadUV_bins
+    use ExtFiles, only: UVstruct, ReadUV_wood
 
     type(UVstruct) :: solarvals
 
     real(dp) :: v(0:stsec_nv), vc(stsec_nv)
     real(dp) :: lambda(0:stsec_nv)
 
-    real(dp) :: phi_v(stsec_nv), phi_v0(stsec_nv), vt0, ltcdf(stsec_nv)
+    real(dp) :: phi_v(stsec_nv), phi_v0(stsec_nv)
+    real(dp) :: lcdf_mat(stsec_nv, stsec_nv)
     
     integer :: iv, ir, it, ip, iv2
     real(dp) :: rc
@@ -91,16 +103,30 @@ contains
     end do
     lambda(:) = lambda0 * (1.0_dp + v(:)/c_0)
     
-    call ReadUV_bins(lambda, solarvals)
+    !call ReadUV_bins(lambda, solarvals)
+    !solarvals%flux(:) = solarvals%flux(:) / stsec_delv
 
+    ! NOTE: to convert units:
+    !          * (47.1 parsec/ 1 AU)**2   scale to distance
+    !          / (hc/lambda)              convert J to photons
+    !          * lambda/c                 convert m^-1 to (m s^-1)^-1
+    call ReadUV_wood(lambda, solarvals)
+    !solarvals%flux(:) = solarvals%flux(:) / ( (1.03e-7_dp)**2 * 1.63e-18 )    ! convert J to photons, and scale 47 Parsec to 1AU
+    solarvals%flux(:) = solarvals%flux(:) * (47.1*parsec/AU)**2 / (hplnk*c_0/lambda0) * (lambda0/c_0)
+    
     !
-    vt0 = sqrt(rkb*T0/m_H)
     phi_v0(:) = (1.0_dp/vt0/sqrt(2.0_dp*pi))*exp(-0.5_dp*(vc(:)/vt0)**2)
     
 !!$    do iv = 1, solarvals%nlam
 !!$       write(*,'(F12.4,ES14.4,ES14.4)') solarvals%lam(iv)/1e-9, solarvals%flux(iv), sigma_v0*phi_v0(iv)
 !!$    end do
 
+    do iv = 1, stsec_nv
+       do iv2 = 1, stsec_nv
+          lcdf_mat(iv, iv2) = (atan((v(iv2)-vc(iv))/gamma_v) - atan((v(iv2-1)-vc(iv))/gamma_v))/pi
+       end do
+    end do
+    
 
     !
     ! compute geom_ext (extinction due to planet
@@ -158,18 +184,12 @@ contains
           else
              phi_v = phi_v0
           end if
-
-          do iv = 1, stsec_nv
-             forall(iv2=1:stsec_nv) ltcdf(iv2) = (atan((v(iv2)-vc(iv))/gamma_v) - atan((v(iv2-1)-vc(iv))/gamma_v))/pi
-             !write(*,*) iv, sum(ltcdf)
-             phpres_sigma(iv,ir,it,ip) = sigma_v0*sum( phi_v(:)*ltcdf(:) )
-          enddo
+          phpres_sigma(:,ir,it,ip) = sigma_v0 * matmul(lcdf_mat, phi_v)
           !phpres_sigma(:,ir,it,ip) = sigma_v0 * phi_v
           
           phpres_tau(:,ir,it,ip) = 0.5_dp * phpres_sigma(:,ir,it,ip) * stsec_n(ir,it,ip) * stsec_delr
-
-          phpres_flux(:,ir,it,ip) = solarvals%flux * exp(-phpres_tau(:,ir,it,ip)) * (AU/rc)**2
-          phpres_ga(ir,it,ip) = sum( phpres_flux(:,ir,it,ip) * phpres_sigma(:,ir,it,ip) ) 
+          phpres_flux(:,ir,it,ip) = solarvals%flux(:) * exp(-phpres_tau(:,ir,it,ip)) * (AU/rc)**2
+          phpres_ga(:,ir,it,ip) = sigma_v0*phpres_flux(:,ir,it,ip)
 
           do ir = 2, stsec_nr
 
@@ -179,12 +199,7 @@ contains
              else
                 phi_v = phi_v0
              end if
-
-             do iv = 1, stsec_nv
-                forall(iv2=1:stsec_nv) ltcdf(iv2) = (atan((v(iv2)-vc(iv))/gamma_v) - atan((v(iv2-1)-vc(iv))/gamma_v))/pi
-                !write(*,*) iv, sum(ltcdf)
-                phpres_sigma(iv,ir,it,ip) = sigma_v0*sum( phi_v(:)*ltcdf(:) )
-             enddo
+             phpres_sigma(:,ir,it,ip) = sigma_v0 * matmul(lcdf_mat, phi_v)
              !phpres_sigma(:,ir,it,ip) = sigma_v0 * phi_v
 
              ! update tau, flux, and ga
@@ -195,14 +210,14 @@ contains
                 phpres_tau(:,ir,it,ip) = phpres_tau(:,ir-1,it,ip) &
                      + 0.5_dp * (phpres_sigma(:,ir-1,it,ip)*stsec_n(ir-1,it,ip) &
                      + phpres_sigma(:,ir,it,ip)*stsec_n(ir,it,ip) ) * stsec_delr
-                phpres_flux(:,ir,it,ip) = solarvals%flux * exp(-phpres_tau(:,ir,it,ip)) * (AU/rc)**2
-                phpres_ga(ir,it,ip) = sum( phpres_flux(:,ir,it,ip) * phpres_sigma(:,ir,it,ip) )
-
+                phpres_flux(:,ir,it,ip) = solarvals%flux(:) * exp(-phpres_tau(:,ir,it,ip)) * (AU/rc)**2
+                phpres_ga(:,ir,it,ip) = sigma_v0*phpres_flux(:,ir,it,ip)
+          
              else
 
                 phpres_tau(:,ir,it,ip) = 1.0e50_dp
                 phpres_flux(:,ir,it,ip) = 0.0_dp
-                phpres_ga(ir,it,ip) = 0.0_dp
+                phpres_ga(:,ir,it,ip) = 0.0_dp
                 
              end if
 
@@ -211,7 +226,10 @@ contains
     end do
     
 
-    phpres_ga = phpres_ga*(hplnk/lambda0/m_H)
+    do ir = 1, stsec_nr
+       rc = stsec_rmin + (real(ir,dp)-0.5_dp)*stsec_delr
+       phpres_beta(:,ir,:,:) = phpres_ga(:,ir,:,:)*(hplnk/lambda0/(Gcnst*M_star*m_H/rc**2))
+    end do
     
     
   end subroutine update_photo_pressure
@@ -315,6 +333,7 @@ contains
     call hdf_write_dataset(loc_id, "photo_pres/tau", phpres_tau)
     call hdf_write_dataset(loc_id, "photo_pres/flux", phpres_flux)
     call hdf_write_dataset(loc_id, "photo_pres/ga", phpres_ga)
+    call hdf_write_dataset(loc_id, "photo_pres/beta", phpres_beta)
 
 !!$    !
 !!$    call hdf_write_dataset(loc_id, "photo_pres/t_ion_thin", t_ion_thin)

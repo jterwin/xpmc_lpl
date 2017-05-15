@@ -49,7 +49,7 @@ sigma_0 = (e**2*lam0**2)/(4*eps_0*m_e*c**2)*f0/(np.sqrt(pi)*dlam_D)
 sigma_v0 = e**2*f0/(4*eps_0*m_e*c)*lam0
 
 
-print(e**2*f0/(4*eps_0*m_e*c), e**2*f0/(4*eps_0*m_e*c)*lam0, e**2*f0*lam0**2/(4*eps_0*m_e*c**2)/(np.sqrt(pi)*dlam_D))
+print(e**2*f0/(4*eps_0*m_e*c), e**2*f0/(4*eps_0*m_e*c)*lam0, e**2*f0*lam0**2/(4*eps_0*m_e*c**2) ) #/(np.sqrt(pi)*dlam_D))
 print("sigma_0 = {:.3e} m^2".format(sigma_0))
 
 print("stimulate emmission correction: ", 1-np.exp(-h*nu0/k_b/Tr))

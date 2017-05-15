@@ -17,32 +17,32 @@ module ExtFiles
 contains
 
 
-  !>  \brief Reads in uv file into UVstruct
-  subroutine ReadUVstruct(vals)
-    
-    use subs, only: read_txt_array
-    
-    type(UVstruct), intent(out) :: vals
-    
-    real(dp), allocatable :: data_in(:,:)
-    real(dp) :: lam_min, lam_max
-    
-    integer :: nlam
-    
-    lam_min = 0.0_dp
-    lam_max = 95.0_dp
-    
-    call read_txt_array('../data/solar_uv.dat', data_in)
-    
-    nlam = 95
-    
-    vals%nLam = nlam
-    allocate(vals%lam(nlam), vals%flux(nlam), vals%sigma(nlam))
-    
-    vals%lam = 0.5_dp*(data_in(1:nlam,1)+data_in(1:nlam,2))
-    vals%flux = data_in(1:nlam,3)*1e4  ! convert per cm^2 to per m^2
-    
-  end subroutine ReadUVstruct
+!!$  !>  \brief Reads in uv file into UVstruct
+!!$  subroutine ReadUVstruct(vals)
+!!$    
+!!$    use subs, only: read_txt_array
+!!$    
+!!$    type(UVstruct), intent(out) :: vals
+!!$    
+!!$    real(dp), allocatable :: data_in(:,:)
+!!$    real(dp) :: lam_min, lam_max
+!!$    
+!!$    integer :: nlam
+!!$    
+!!$    lam_min = 0.0_dp
+!!$    lam_max = 95.0_dp
+!!$    
+!!$    call read_txt_array('../data/solar_uv.dat', data_in)
+!!$    
+!!$    nlam = 95
+!!$    
+!!$    vals%nLam = nlam
+!!$    allocate(vals%lam(nlam), vals%flux(nlam), vals%sigma(nlam))
+!!$    
+!!$    vals%lam = 0.5_dp*(data_in(1:nlam,1)+data_in(1:nlam,2))
+!!$    vals%flux = data_in(1:nlam,3)*1e4  ! convert per cm^2 to per m^2
+!!$    
+!!$  end subroutine ReadUVstruct
 
   
   !>  \brief Reads in uv file into UVstruct
@@ -58,7 +58,7 @@ contains
     real(dp) :: lval, rval
     
     n_bins = size(lam_edges) - 1
-!!$    write(*,*) nbins
+    !write(*,*) nbins
 
     vals%nLam = n_bins
     allocate(vals%lam(n_bins), vals%flux(n_bins), vals%sigma(n_bins))
@@ -94,6 +94,58 @@ contains
     deallocate( data_in, lam_tab, cumflux_tab )
 
   end subroutine ReadUV_bins
+
+
+  !
+  subroutine ReadUV_wood(lam_edges, vals)
+
+    use subs, only: read_txt_array, locate, interp
+
+    real(dp), intent(in) :: lam_edges(0:)   !< wavelength bin edges (in m)
+    type(UVstruct), intent(out) :: vals     !< vals struct (set wavelength and flux)
+
+    real(dp), allocatable :: data_in(:,:), lam_tab(:), cumflux_tab(:)
+    integer :: n_bins, n_tab, ib, it
+    real(dp) :: lval, rval
+    
+    n_bins = size(lam_edges) - 1
+    !write(*,*) nbins
+
+    vals%nLam = n_bins
+    allocate(vals%lam(n_bins), vals%flux(n_bins), vals%sigma(n_bins))
+    
+    call read_txt_array('../data/wood2005_HD209.txt', data_in)
+    data_in(:,1) = data_in(:,1) * 1.0e-10_dp   ! convert nm to m
+    data_in(:,2) = data_in(:,2) * 1.0e7_dp    ! convert ergs cm^-2 AA^-1 to J m^-2 m^-1
+
+    ! create list of lambda and integrated flux
+    n_tab = size(data_in, 1)
+    allocate( lam_tab(n_tab), cumflux_tab(n_tab) )
+    
+    lam_tab(1) = data_in(1,1)
+    cumflux_tab(2) = 0.0_dp
+    do it = 2, n_tab
+       lam_tab(it) = data_in(it,1)
+       cumflux_tab(it) = cumflux_tab(it-1) + 0.5_dp*(data_in(it-1,2)+data_in(it,2))*&
+            (data_in(it,1)-data_in(it-1,1))
+    end do
+
+!!$    do it = 0, n_tab
+!!$       write(*,*) lam_tab(it), cumflux_tab(it)
+!!$    end do
+
+    ! loop through bins, flux is the contribution to integrated flux within each bin
+    do ib = 1, n_bins
+       vals%lam(ib) = 0.5_dp*(lam_edges(ib-1)+lam_edges(ib))
+       call interp(lam_tab, cumflux_tab, lam_edges(ib-1), lval)
+       call interp(lam_tab, cumflux_tab, lam_edges(ib), rval)
+       vals%flux(ib) = (rval - lval) / (lam_edges(ib)-lam_edges(ib-1))
+    end do
+
+    deallocate( data_in, lam_tab, cumflux_tab )
+
+  end subroutine ReadUV_wood
+  
 
 
   !>  \brief Reads in Tommi's solution into Sol1Dstruct

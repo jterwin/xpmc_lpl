@@ -4,6 +4,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib import rc, patches
 from matplotlib.colors import LogNorm, Normalize
+from matplotlib.widgets import Slider
 import h5py
 
 from scipy import constants
@@ -179,8 +180,8 @@ def plot_stsec_nxy(filename, groupname, save_figures=False):
     x = rmesh*np.cos(pmesh)
     y = rmesh*np.sin(pmesh)
     
-    #fig, ax = plt.subplots()
-    fig, ax = plt.subplots(figsize=(5,5))
+    fig, ax = plt.subplots()
+    #fig, ax = plt.subplots(figsize=(5,5))
     val_masked = np.ma.masked_where(den < 1.0e9, den)
     pc = ax.pcolormesh(x, y, val_masked,
                            norm=LogNorm(vmax=1e15))
@@ -281,7 +282,8 @@ def plot_photo_ion(filename, groupname, save_figures=False):
 
     if False:
 
-        fig, ax = plt.subplots(figsize=(5,5))
+        fig, ax = plt.subplots()
+        #fig, ax = plt.subplots(figsize=(5,5))
 
         pc = ax.pcolormesh(x, y, flux_avg, norm=LogNorm(vmin=1e-6), cmap='Blues')
         cb = fig.colorbar(pc, extend='min')
@@ -322,12 +324,13 @@ def plot_photo_pres(filename, groupname, save_figures=False):
 
         nt = int((len(g['stsec/theta'])-1)/2.0 )
         print(nt)
-        
+
+        v     = g['stsec/v'][:]
         sigma = g['photo_pres/sigma'][:,nt,:,:]
         tau   = g['photo_pres/tau'][:,nt,:,:]
         flux  = g['photo_pres/flux'][:,nt,:,:]
-        ga    = g['photo_pres/ga'][:,nt,:]
-
+        ga    = g['photo_pres/ga'][:,nt,:,:]
+        beta  = g['photo_pres/beta'][:,nt,:,:]
 
     rmesh, pmesh = np.meshgrid(r, phi)
     x = rmesh*np.cos(pmesh)
@@ -335,7 +338,7 @@ def plot_photo_pres(filename, groupname, save_figures=False):
 
     Rm = r[-1]
 
-    if True:
+    if False:
         fig, axs = plt.subplots(2, 2, sharex=True, sharey=True)
         
         #pc = axs[0,0].pcolormesh(x, y, tau[:,:,12], norm=Normalize(vmin=0.0,vmax=10.0))
@@ -350,14 +353,14 @@ def plot_photo_pres(filename, groupname, save_figures=False):
         fig.colorbar(pc, ax=axs[0,1], extend='max')
         axs[0,1].set_title('flux in x-y plane')
 
-        
-        pc = axs[1,0].pcolormesh(x, y, ga, norm=Normalize())
+        nv = 15
+        pc = axs[1,0].pcolormesh(x, y, ga[:,:,nv], norm=Normalize())
         fig.colorbar(pc, ax=axs[1,0], extend='max')
         axs[1,0].set_title('ga in x-y plane')
 
         
-        pc = axs[1,1].pcolormesh(x, y, ga/(GM/R_planet**2/rmesh[:-1,:-1]**2),
-                                     norm=LogNorm(vmin=1e-4))
+        pc = axs[1,1].pcolormesh(x, y, ga[:,:,nv]/(GM/R_planet**2/rmesh[:-1,:-1]**2),
+                                     norm=Normalize())
         fig.colorbar(pc, ax=axs[1,1], extend='min')
         axs[1,1].set_title('ga/F in x-y plane')
 
@@ -365,12 +368,38 @@ def plot_photo_pres(filename, groupname, save_figures=False):
         
     if False:
 
-        fig, ax = plt.subplots(figsize=(5,5))
-        pc = ax.pcolormesh(x, y, ga/(GM/R_planet**2/rmesh[:-1,:-1]**2),
-                                     norm=LogNorm(vmin=1e-3))
-        fig.colorbar(pc, extend='min')
-        ax.set_title(r'$g/F_\ast$ in x-y plane')
+        nv = len(v)-1
+        iv = 10
 
+        for iv in range(0,nv,5):
+            fig, ax = plt.subplots()
+            #fig, ax = plt.subplots(figsize=(5,5))
+            pc = ax.pcolormesh(x, y, ga[:,:,iv]/(GM/R_planet**2/rmesh[:-1,:-1]**2),
+                                         norm=LogNorm(vmin=1e-3))
+            fig.colorbar(pc, extend='min')
+            ax.set_title(r'$g/F_\ast$ in x-y plane')
+
+
+    if True:
+
+        nv = len(v)-1
+        iv = int(nv/2)
+            
+        fig, axs = plt.subplots(2, 1, gridspec_kw = {'height_ratios':[6, 1]})
+        
+
+        pc = axs[0].pcolormesh(x, y, beta[:,:,iv], norm=LogNorm(vmin=1e-3))
+        fig.colorbar(pc, ax=axs[0], extend='min')
+        axs[0].set_title(r'$g/F_\ast$ in x-y plane')
+
+        sl_iv = Slider(axs[1], 'Nv', v[0]/1e3, v[-1]/1e3-1, valinit=0.0, valfmt='%2i')
+
+        def update(val):
+            iv = int((sl_iv.val*1e3-v[0])/(v[1]-v[0]))
+            pc.set_array(ga[:,:,iv].ravel())
+            #sl_iv.label.text = "%2i"%(iv-15)
+            fig.canvas.draw_idle()
+        sl_iv.on_changed(update)
         
     if save_figures:
         print('saving images/photo_pressure')
@@ -743,7 +772,8 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
         indy6 = np.searchsorted(y, 6.0)
         print(indy6, y[indy6-1], y[indy6])
 
-        fig, ax = plt.subplots(figsize=(5,5))
+        fig, ax = plt.subplots()
+        #fig, ax = plt.subplots(figsize=(5,5))
         ax.plot(vc/1e3, sigma_v0*colnv[indz,indy2,:], 'C0--')
         ax.plot(vc/1e3, sigma_v0*colnv[indz,indy4,:], 'C1--')
         ax.plot(vc/1e3, sigma_v0*colnv[indz,indy6,:], 'C2--')
@@ -771,7 +801,8 @@ def plot_staryz_colnv(filename, groupname, save_figures=False):
         indy6 = np.searchsorted(y, -6.0)
         print(indy6, y[indy6-1], y[indy6])
 
-        fig, ax = plt.subplots(figsize=(5,5))
+        fig, ax = plt.subplots()
+        #fig, ax = plt.subplots(figsize=(5,5))
         ax.plot(vc/1e3, sigma_v0*colnv[indz,indy2,:], 'C0--')
         ax.plot(vc/1e3, sigma_v0*colnv[indz,indy4,:], 'C1--')
         ax.plot(vc/1e3, sigma_v0*colnv[indz,indy6,:], 'C2--')

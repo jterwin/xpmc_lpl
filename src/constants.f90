@@ -31,8 +31,8 @@ module constants
   real(dp), parameter :: eV = 1.6021766208d-19              !< electon volts in J
   real(dp), parameter :: E0 = 13.605693009_dp               !< Rydberg constant times hc in eV (Rinf_x_hc
   
-  real(dp), parameter :: AU=1.495979d11                     !< Astronomical unit
-
+  real(dp), parameter :: AU = 1.495979d11                   !< Astronomical unit
+  real(dp), parameter :: parsec = 648000.0_dp*AU/pi         !< parsec
 
 
   real(dp), parameter :: rds = 180.0_dp/pi           !< degree to radian conversion
