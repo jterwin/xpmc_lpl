@@ -27,30 +27,70 @@ module photo_pressure
   real(dp) :: phpres_ga(stsec_nv, stsec_nr, stsec_ntheta, stsec_nphi)      !< absorption rate
   real(dp) :: phpres_beta(stsec_nv, stsec_nr, stsec_ntheta, stsec_nphi)    !< ratio of radiation pressure to stellar gravity
 
+  real(dp) :: phpres_beta_thin(stsec_nv)                                   !< beta in optical thin limit (tau=0) at 1 AU
+
 contains
 
 
-  function photo_pressure_beta(xs, rs) result(beta)
+  function photo_pressure_beta(xs, vs, rs) result(beta)
     
     !use constants, only: AU
-    !use params, only: r0, rt
-    use regnum, only: locate_stsec_index
+    use params, only: R_orbit, R_planet
+    use regnum, only: locate_stsec_index, stsec_vmin, stsec_delv, stsec_rmin
 
     real(dp), intent(in) :: xs(3)   !< particle position relative to star
+    real(dp), intent(in) :: vs(3)   !< particle velocity relative to star
     real(dp), intent(in) :: rs      !< distance from star
     real(dp) :: beta
-    
-    integer :: indr, indt, indp
 
+    real(dp) :: vr, vc_i, beta_i, beta_ip1, rho
+    integer :: indv, indr, indt, indp
+
+
+    !
+    ! find indv interval, handle extremes
+    !
+    vr = sum(xs*vs)/rs
+    indv = floor((vr-stsec_vmin)/stsec_delv)
+    if (indv < 1) indv = 1
+    if (indv > stsec_nv-1) indv = stsec_nv-1
+    vc_i = stsec_vmin + (real(indv,dp) - 0.5_dp)*stsec_delv
+    
+
+    !
+    ! find determine whether to use value, thin limit, or shadow
+    !
     call locate_stsec_index(xs, rs, indr, indt, indp)
     
-!!$    if ( (indr > 0) .and. (indt > 0) .and. (indp > 0) ) then
-!!$       ga = phpres_ga(indr,indt,indp)
-!!$    else
-!!$       ga = 0.0_dp
-!!$    end if
+    if ( (indt < 0) .or. (indp < 0) .or. (rs < stsec_rmin) ) then
+       ! thin limit
+       beta_i = phpres_beta_thin(indv)
+       beta_ip1 = phpres_beta_thin(indv+1)
+       
+    else
 
-    beta = 0.0_dp
+       rho = sqrt(xs(2)**2+xs(3)**2)
+       if ( (rs >= R_orbit) .and. (rho <= (R_planet/R_orbit)*rs) ) then
+          ! in shadow
+          beta_i = 0.0_dp
+          beta_ip1 = 0.0_dp
+       elseif (indr > 0) then
+          ! inside stec
+          beta_i = phpres_beta(indv,indr,indt,indp)
+          beta_ip1 = phpres_beta(indv+1,indr,indt,indp)
+       else
+          ! use last indr, assume thin beyond that
+          beta_i = phpres_beta(indv,stsec_nr,indt,indp)
+          beta_ip1 = phpres_beta(indv+1,stsec_nr,indt,indp)
+       endif
+    endif
+
+    !
+    ! linear interpolate and handle extremes
+    !
+    beta = beta_i + (beta_ip1-beta_i)*(vr-vc_i)/stsec_delv
+    if (beta < 0.0_dp) beta = 0.0_dp
+    !beta = 0.0_dp
     
     return
 
@@ -228,9 +268,11 @@ contains
 
     do ir = 1, stsec_nr
        rc = stsec_rmin + (real(ir,dp)-0.5_dp)*stsec_delr
-       phpres_beta(:,ir,:,:) = phpres_ga(:,ir,:,:)*(hplnk/lambda0/(Gcnst*M_star*m_H/rc**2))
+       phpres_beta(:,ir,:,:) = phpres_ga(:,ir,:,:) * (hplnk/lambda0/(Gcnst*M_star*m_H/rc**2))
     end do
-    
+
+
+    phpres_beta_thin(:) = sigma_v0 * solarvals%flux(:) * (hplnk/lambda0/(Gcnst*M_star*m_H/AU**2))
     
   end subroutine update_photo_pressure
 

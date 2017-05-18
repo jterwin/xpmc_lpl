@@ -182,7 +182,7 @@ def plot_stsec_nxy(filename, groupname, save_figures=False):
     
     fig, ax = plt.subplots()
     #fig, ax = plt.subplots(figsize=(5,5))
-    val_masked = np.ma.masked_where(den < 1.0e9, den)
+    val_masked = np.ma.masked_where(den < 1.0e11, den)
     pc = ax.pcolormesh(x, y, val_masked,
                            norm=LogNorm(vmax=1e15))
 

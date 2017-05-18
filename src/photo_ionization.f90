@@ -60,7 +60,7 @@ contains
           dp_ion = phion_dP_ion(indr,indt,indp)
        else
           ! need to include coln
-          t_ion = 1.0_dp/( phion_flux(stsec_nr,indt,indp) * (rs/stsec_rmax)**2 )
+          t_ion = phion_t_ion(stsec_nr,indt,indp) * (stsec_rmax/rs)**2 
           dp_ion = 1.0_dp - exp(-dt/t_ion)
           !write(*,*) rs/AU, dp
        endif
@@ -97,9 +97,9 @@ contains
   !>   - check for IEEE_INVALID_FLAG IEEE_DIVIDE_BY_ZERO
   subroutine update_photo_ionization()
 
-    use constants, ONLY: AU, c_0, pi, hplnk, eV, E0
-    use params, ONLY: r_planet, r0, r_orbit, F_ion, dt
-    use regnum, ONLY: locate_stsec_index, stsec_n, stsec_rmin, stsec_thetamin, stsec_phimin, &
+    use constants, only: AU, c_0, pi, hplnk, eV, E0
+    use params, only: r_planet, r0, r_orbit, F_ion, dt
+    use regnum, only: locate_stsec_index, stsec_n, stsec_rmin, stsec_thetamin, stsec_phimin, &
          stsec_delr, stsec_deltheta, stsec_delphi
 
     use ExtFiles, only: UVstruct, ReadUV_bins
