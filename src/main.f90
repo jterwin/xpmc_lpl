@@ -5,6 +5,8 @@ program xpmc
 
   use constants, only: dp
   use params, only: N_particles, dt, F_ion
+  use fascis, only: nstep_vdf, x_vdf, r_vdf, w_vdf, sim_particles
+  
   use alea, only: init_alea
   use regnum, only: init_regnum, scale_results, write_results, read_results, sim_tommi
   use photo_ionization, only: update_photo_ionization, write_photo_ionization
@@ -16,9 +18,8 @@ program xpmc
   integer :: i, ni
   logical :: all_views
   character(len=7) itername
-  
-  integer :: nstep_vdf, niters
-  real(dp) :: x_vdf(20), r_vdf(20), w_vdf(20)
+
+  integer :: niters
   character(len=128) :: infile, outfile
   NAMELIST /run_inputs/ N_particles, dt, niters, F_ion, x_vdf, infile, outfile
 
@@ -92,7 +93,7 @@ program xpmc
      write(*,'(A,I0,A)') "doing iteration ", ni, ":"
      
      !
-     call sim_particles()
+     call sim_particles(all_views)
      
      !
      call scale_results(all_views)
@@ -116,7 +117,7 @@ program xpmc
   
   !
   all_views = .true.
-  call sim_particles()
+  call sim_particles(all_views)
   
   !
   call scale_results(all_views)
@@ -171,6 +172,7 @@ subroutine print_stuff_init()
 
   end subroutine print_stuff_init
 
+  
   !>  \brief initialize 
   subroutine init_hdf_file(filename)
 
@@ -188,7 +190,6 @@ subroutine print_stuff_init()
     call hdf_open_file(file_id, trim(filename), STATUS='REPLACE')
 
     ! write parameters
-
     call date_and_time(DATE=date, TIME=time)
     call hdf_write_attribute(file_id, "", "date", date)
     call hdf_write_attribute(file_id, "", "start time", time)
@@ -211,151 +212,5 @@ subroutine print_stuff_init()
     
   end subroutine init_hdf_file
   
-
-  subroutine sim_particles()
-
-    use params
-    use alea
-    use fascis, ONLY: new_particle, move_particle
-    use regnum, ONLY: zero_sums, zero_results, increment_sums, add_sums_to_results
-
-    use photo_ionization, ONLY: is_ionized
-
-    integer :: i, n
-    integer :: step
-
-    real(dp) :: x(3), v(3), r, xs(3), rs
-
-    integer :: sum_escape, sum_return, sum_check, sum_ionize
-    real(dp) :: n_escape, n_return, n_check, n_ionize
-
-    n_escape = 0.0_dp
-    n_return = 0.0_dp
-    n_check = 0.0_dp
-    n_ionize = 0.0_dp
-    call zero_results()
-
-
-    do i = 1,nstep_vdf
-
-       write(*,'(I3,A,I3)') i, " of ", nstep_vdf
-
-       sum_escape = 0
-       sum_return = 0
-       sum_check = 0
-       sum_ionize = 0
-       call zero_sums()
-
-       do n = 1,N_particles
-
-          !
-          call new_particle(x, v, r_vdf(i), r_vdf(i+1))
-          r = sqrt(sum(x(:)**2))
-          
-          xs = x
-          xs(1) = xs(1) + R_orbit
-          rs = sqrt(sum(xs(:)**2))
-          
-!!$          ! compute initial energy (over vt0**2) for error checking
-!!$          !r = sqrt(sum(x(:)**2))
-!!$          !E_0 = 0.5_dp*sum(v**2)/vt0**2 - lam0*r0/r
-!!$          E_0 = 0.5_dp*sum(v**2) &
-!!$               - w_orbit*( ((x(1)+beta*R_orbit)*v(2)-x(2)*v(1)) &
-!!$               + w_orbit*(0.5_dp*((x(1)+beta*R_orbit)**2+x(2)**2) &
-!!$               + R_orbit**3*(alpha/r + beta/rs) ) )
-
-
-          !
-          do step = 1,MAX_STEPS
-
-             !
-             call move_particle(x,v,r,xs,rs)
-
-             !
-             if (is_ionized(xs, rs)) then
-                sum_ionize = sum_ionize + 1
-                exit
-             endif
-
-#ifdef ONE_BODY
-             ! partical escapes top
-             if (r > rt) then
-                !E_final = 0.5_dp*sum(v**2)/vt0**2 - lam0*r0/r
-                !write(*,*) E_0, E_final
-                !if (E_final .gt. 0.0_dp) then
-                if (sqrt(sum(v**2)) .gt. v_esc) then
-                   !write(*,*) 'escaped ', E_0
-                   sum_escape = sum_escape + 1
-                   exit
-                else
-                   !write(*,*) 'reflected ', E_0
-                   v(:) = v(:) - (2.0_dp*dot_product(v,x)/r**2)*x(:)
-                   cycle
-                endif
-             endif
-#endif
-             
-             ! particle returns below lb
-             if (r < r0) then
-!!$                if (E_0 .gt. 0.0_dp) then
-!!$                   write(*,*) "shouldn't be returning"
-!!$                endif
-                sum_return = sum_return + 1
-                exit
-             endif
-
-             !
-             call increment_sums(x,v,r,xs,rs, all_views)
-
-          enddo
-
-          !
-          if (step .ge. MAX_STEPS) then
-             write(*,*) "too long"
-          endif
-
-!!$          !
-!!$          !E_final = 0.5_dp*sum(v**2)/vt0**2 - lam0*r0/r
-!!$          E_final = 0.5_dp*sum(v**2) &
-!!$               - w_orbit*( ((x(1)+beta*R_orbit)*v(2)-x(2)*v(1)) &
-!!$               + w_orbit*(0.5_dp*((x(1)+beta*R_orbit)**2+x(2)**2) &
-!!$               + R_orbit**3*(alpha/r + beta/rs) ) )
-!!$          E_error = (E_final-E_0)/E_0
-!!$
-!!$          !
-!!$          if (abs(E_error) > 1d-6) then
-!!$             !write(*,'(3ES12.4,F8.2)') E_0/vt0**2, E_final/vt0**2, E_error, r/r_planet
-!!$             E_error_count = E_error_count + 1
-!!$          endif
-
-       enddo
-
-       ! update weighted sums
-       call add_sums_to_results(w_vdf(i), all_views)
-       n_escape = n_escape + real(sum_escape, dp)*w_vdf(i)
-       n_return = n_return + real(sum_return, dp)*w_vdf(i)
-       n_ionize = n_ionize + real(sum_ionize, dp)*w_vdf(i)
-
-
-    enddo
-
-    !
-    ! write out some stuff
-    !
-    write(*,*) ""
-    write(*,'(A20,F10.5,A,F10.5,A)') "Fraction escaped: ", n_escape/n_particles, &
-         ", (Jeans: ",(1+lam0)*exp(-lam0), ")"
-    write(*,'(A20,F10.5)') "returned: ", n_return/n_particles
-    write(*,'(A20,F10.5)') "ionized: ", n_ionize/n_particles
-    write(*,*) ""
-!!$    write(*,'(A20,F10.5)') "double check: ", n_check/n_particles
-!!$    write(*,'(A20,F10.5)') "energy error", DBLE(E_error_count)/(nstep_vdf*n_particles)
-    write(*,*) ""
-
-
-  end subroutine sim_particles
-
-
-
-
+  
 end program xpmc
