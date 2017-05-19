@@ -331,12 +331,17 @@ def plot_photo_pres(filename, groupname, save_figures=False):
         flux  = g['photo_pres/flux'][:,nt,:,:]
         ga    = g['photo_pres/ga'][:,nt,:,:]
         beta  = g['photo_pres/beta'][:,nt,:,:]
+        beta_thin = g['photo_pres/beta_thin'][:]
+
 
     rmesh, pmesh = np.meshgrid(r, phi)
     x = rmesh*np.cos(pmesh)
     y = rmesh*np.sin(pmesh)
 
     Rm = r[-1]
+
+    nv = len(v)
+    vc = 0.5*(v[1:]+v[:-1])
 
     if False:
         fig, axs = plt.subplots(2, 2, sharex=True, sharey=True)
@@ -366,21 +371,25 @@ def plot_photo_pres(filename, groupname, save_figures=False):
 
 
         
-    if False:
+    if True:
 
         nv = len(v)-1
         iv = 10
 
-        for iv in range(0,nv,5):
-            fig, ax = plt.subplots()
-            #fig, ax = plt.subplots(figsize=(5,5))
-            pc = ax.pcolormesh(x, y, ga[:,:,iv]/(GM/R_planet**2/rmesh[:-1,:-1]**2),
-                                         norm=LogNorm(vmin=1e-3))
-            fig.colorbar(pc, extend='min')
-            ax.set_title(r'$g/F_\ast$ in x-y plane')
+
+        fig, ax = plt.subplots()
+        #fig, ax = plt.subplots(figsize=(5,5))
+        pc = ax.pcolormesh(x, y, beta[:,:,iv],
+                               norm=LogNorm(vmin=1e-3))
+        fig.colorbar(pc, extend='min')
+        ax.set_title(r'$g/F_\ast$ in x-y plane')
+
+        fig, ax = plt.subplots()
+        ax.plot(vc/1e3, beta_thin)
+        
 
 
-    if True:
+    if False:
 
         nv = len(v)-1
         iv = int(nv/2)

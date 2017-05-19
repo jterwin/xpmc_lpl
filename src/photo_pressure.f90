@@ -51,7 +51,7 @@ contains
     ! find indv interval, handle extremes
     !
     vr = sum(xs*vs)/rs
-    indv = floor((vr-stsec_vmin)/stsec_delv)
+    indv = floor((vr-stsec_vmin)/stsec_delv+0.5_dp)
     if (indv < 1) indv = 1
     if (indv > stsec_nv-1) indv = stsec_nv-1
     vc_i = stsec_vmin + (real(indv,dp) - 0.5_dp)*stsec_delv
@@ -79,7 +79,7 @@ contains
           beta_i = phpres_beta(indv,indr,indt,indp)
           beta_ip1 = phpres_beta(indv+1,indr,indt,indp)
        else
-          ! use last indr, assume thin beyond that
+          ! use indr=stsec_nr, assume thin beyond that
           beta_i = phpres_beta(indv,stsec_nr,indt,indp)
           beta_ip1 = phpres_beta(indv+1,stsec_nr,indt,indp)
        endif
@@ -376,6 +376,8 @@ contains
     call hdf_write_dataset(loc_id, "photo_pres/flux", phpres_flux)
     call hdf_write_dataset(loc_id, "photo_pres/ga", phpres_ga)
     call hdf_write_dataset(loc_id, "photo_pres/beta", phpres_beta)
+
+    call hdf_write_dataset(loc_id, "photo_pres/beta_thin", phpres_beta_thin)
 
 !!$    !
 !!$    call hdf_write_dataset(loc_id, "photo_pres/t_ion_thin", t_ion_thin)
