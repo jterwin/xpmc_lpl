@@ -4,7 +4,7 @@
 module photo_ionization
 
   use constants, only: dp
-  use regnum, ONLY: stsec_nr, stsec_ntheta, stsec_nphi
+  use regnum, only: stsec_nr, stsec_ntheta, stsec_nphi
   implicit none
 
   !
@@ -98,7 +98,7 @@ contains
   subroutine update_photo_ionization()
 
     use constants, only: AU, c_0, pi, hplnk, eV, E0
-    use params, only: r_planet, r0, r_orbit, F_ion, dt
+    use params, only: R_planet, R0, R_orbit, F_ion, dt
     use regnum, only: locate_stsec_index, stsec_n, stsec_rmin, stsec_thetamin, stsec_phimin, &
          stsec_delr, stsec_deltheta, stsec_delphi
 
@@ -123,7 +123,7 @@ contains
     
     !
     write(*,*) ""
-    write(*,*) "updating photo_ionization"
+    write(*,'(A,F5.2,A)') "updating photo_ionization: (F_ion = ", F_ion, ")"
 
     
     !

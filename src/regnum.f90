@@ -44,12 +44,12 @@ module regnum
   !>  \defgroup stsec Conical cross section from star in r, theta, phi
   !>  \{
   ! 20 / 0.2654, 25 / 0.3275, 30 / 0.3872
-  integer, parameter :: stsec_nr = 80
+  integer, parameter :: stsec_nr = 120
   integer, parameter :: stsec_ntheta = 80
   integer, parameter :: stsec_nphi = 80
 
   real(dp), parameter :: stsec_rmin = R_orbit - 20.0_dp*R_planet
-  real(dp), parameter :: stsec_rmax = R_orbit + 20.0_dp*R_planet
+  real(dp), parameter :: stsec_rmax = R_orbit + 40.0_dp*R_planet
   real(dp), parameter :: stsec_thetamin = pi/2.0_dp - 0.2654_dp
   real(dp), parameter :: stsec_thetamax = pi/2.0_dp + 0.2654_dp
   real(dp), parameter :: stsec_phimin = -0.2654_dp
@@ -63,15 +63,20 @@ module regnum
   real(dp) :: stsec_n(stsec_nr, stsec_ntheta, stsec_nphi)
 
   
-!!$  integer, parameter  :: stsec_nv   = 60
+!!$  integer, parameter  :: stsec_nv   = 61
 !!$  real(dp), parameter :: stsec_delv = 12330.3387_dp/2.0_dp    ! 0.05 Angstrom / 2
-!!$  real(dp), parameter :: stsec_vmax = 30.0_dp*stsec_delv
-!!$  real(dp), parameter :: stsec_vmin = -30.0_dp*stsec_delv
+!!$  real(dp), parameter :: stsec_vmax = 30.5_dp*stsec_delv
+!!$  real(dp), parameter :: stsec_vmin = -30.5_dp*stsec_delv
+!!$
+!!$  integer, parameter  :: stsec_nv   = 31
+!!$  real(dp), parameter :: stsec_delv = 12330.3387_dp    ! 0.05 Angstrom
+!!$  real(dp), parameter :: stsec_vmax = 15.5_dp*stsec_delv
+!!$  real(dp), parameter :: stsec_vmin = -15.5_dp*stsec_delv
 
-  integer, parameter  :: stsec_nv   = 31
-  real(dp), parameter :: stsec_delv = 12330.3387_dp    ! 0.05 Angstrom / 2
-  real(dp), parameter :: stsec_vmax = 15.5_dp*stsec_delv
-  real(dp), parameter :: stsec_vmin = -15.5_dp*stsec_delv
+  integer, parameter  :: stsec_nv   = 41
+  real(dp), parameter :: stsec_vmax = 200.0e3_dp
+  real(dp), parameter :: stsec_vmin = -200.0e3_dp
+  real(dp), parameter :: stsec_delv = (stsec_vmax-stsec_vmin)/stsec_nv
   
   integer  :: stsec_sums_nvx(stsec_nv, stsec_nr, stsec_nphi, stsec_nphi)
   real(dp) :: stsec_nvx(stsec_nv, stsec_nr, stsec_nphi, stsec_nphi)
@@ -121,14 +126,14 @@ module regnum
   real(dp), parameter :: staryz_dely = (staryz_ymax-staryz_ymin)/staryz_ny
   real(dp), parameter :: staryz_delz = (staryz_zmax-staryz_zmin)/staryz_nz
 
-!!$  integer, parameter :: staryz_nv = 40
-!!$  real(dp), parameter :: staryz_vmax = 10.0_dp*vt0
-!!$  real(dp), parameter :: staryz_vmin = -10.0_dp*vt0
-!!$  real(dp), parameter :: staryz_delv = (staryz_vmax-staryz_vmin)/staryz_nv
-  integer, parameter  :: staryz_nv   = 60
-  real(dp), parameter :: staryz_delv = 12330.3387_dp/2.0_dp    ! 0.05 Angstrom / 2
-  real(dp), parameter :: staryz_vmax = 30.0_dp*staryz_delv
-  real(dp), parameter :: staryz_vmin = -30.0_dp*staryz_delv
+  integer, parameter :: staryz_nv = 40
+  real(dp), parameter :: staryz_vmax = 10.0_dp*vt0
+  real(dp), parameter :: staryz_vmin = -10.0_dp*vt0
+  real(dp), parameter :: staryz_delv = (staryz_vmax-staryz_vmin)/staryz_nv
+!!$  integer, parameter  :: staryz_nv   = 60
+!!$  real(dp), parameter :: staryz_delv = 12330.3387_dp/2.0_dp    ! 0.05 Angstrom / 2
+!!$  real(dp), parameter :: staryz_vmax = 30.0_dp*staryz_delv
+!!$  real(dp), parameter :: staryz_vmin = -30.0_dp*staryz_delv
 
   integer  :: staryz_sums_coln(staryz_ny, staryz_nz)
   real(dp) :: staryz_coln(staryz_ny, staryz_nz)   !< MC result for coln over stellar disc

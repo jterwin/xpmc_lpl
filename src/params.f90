@@ -9,7 +9,8 @@ module params
 
   integer :: N_particles = 100
   real(dp) :: dt = 10.0_dp
-  real(dp) :: F_ion = 1.0_dp 
+  real(dp) :: F_ion = 1.0_dp
+  real(dp) :: F_lya = 1.0_dp
 
 
   integer :: MAX_STEPS = 10**8

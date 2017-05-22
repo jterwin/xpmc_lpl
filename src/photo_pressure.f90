@@ -58,7 +58,7 @@ contains
     
 
     !
-    ! find determine whether to use value, thin limit, or shadow
+    ! find determine whether to use thin limit, grid value, or shadow
     !
     call locate_stsec_index(xs, rs, indr, indt, indp)
     
@@ -75,7 +75,7 @@ contains
           beta_i = 0.0_dp
           beta_ip1 = 0.0_dp
        elseif (indr > 0) then
-          ! inside stec
+          ! inside stsec grid
           beta_i = phpres_beta(indv,indr,indt,indp)
           beta_ip1 = phpres_beta(indv+1,indr,indt,indp)
        else
@@ -105,7 +105,7 @@ contains
   subroutine update_photo_pressure()
 
     use constants, only: AU, parsec, c_0, hplnk, m_H, pi, Gcnst
-    use params, only: lambda0, sigma_v0, gamma_v, vt0, R0, R_orbit, R_planet, M_star
+    use params, only: F_lya, lambda0, sigma_v0, gamma_v, vt0, R0, R_orbit, R_planet, M_star
     use regnum, only: stsec_rmin, stsec_delr, stsec_thetamin, stsec_deltheta, &
          stsec_phimin, stsec_delphi, stsec_vmin, stsec_delv, stsec_n, stsec_nvx
     use ExtFiles, only: UVstruct, ReadUV_wood
@@ -130,7 +130,7 @@ contains
 
     
     write(*,*) ""
-    write(*,*) "updating photo_pressure"
+    write(*,'(A,F5.2,A)') "updating photo_pressure: (F_lya = ", F_lya, ")"
 
     
     !
@@ -152,10 +152,10 @@ contains
     !          * lambda/c                 convert m^-1 to (m s^-1)^-1
     call ReadUV_wood(lambda, solarvals)
     !solarvals%flux(:) = solarvals%flux(:) / ( (1.03e-7_dp)**2 * 1.63e-18 )    ! convert J to photons, and scale 47 Parsec to 1AU
-    solarvals%flux(:) = solarvals%flux(:) * (47.1*parsec/AU)**2 / (hplnk*c_0/lambda0) * (lambda0/c_0)
+    solarvals%flux(:) = F_lya * solarvals%flux(:) * (47.1*parsec/AU)**2 / (hplnk*c_0/lambda0) * (lambda0/c_0)
     
     !
-    phi_v0(:) = (1.0_dp/vt0/sqrt(2.0_dp*pi))*exp(-0.5_dp*(vc(:)/vt0)**2)
+    phi_v0(:) = (1.0_dp/vt0/sqrt(2.0_dp*pi)) * exp(-0.5_dp*(vc(:)/vt0)**2)
     
 !!$    do iv = 1, solarvals%nlam
 !!$       write(*,'(F12.4,ES14.4,ES14.4)') solarvals%lam(iv)/1e-9, solarvals%flux(iv), sigma_v0*phi_v0(iv)

@@ -182,7 +182,7 @@ def plot_stsec_nxy(filename, groupname, save_figures=False):
     
     fig, ax = plt.subplots()
     #fig, ax = plt.subplots(figsize=(5,5))
-    val_masked = np.ma.masked_where(den < 1.0e11, den)
+    val_masked = np.ma.masked_where(den < 1.0e10, den)
     pc = ax.pcolormesh(x, y, val_masked,
                            norm=LogNorm(vmax=1e15))
 
@@ -371,7 +371,7 @@ def plot_photo_pres(filename, groupname, save_figures=False):
 
 
         
-    if True:
+    if False:
 
         nv = len(v)-1
         iv = 10
@@ -389,7 +389,7 @@ def plot_photo_pres(filename, groupname, save_figures=False):
         
 
 
-    if False:
+    if True:
 
         nv = len(v)-1
         iv = int(nv/2)

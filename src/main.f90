@@ -4,7 +4,7 @@
 program xpmc
 
   use constants, only: dp
-  use params, only: N_particles, dt, F_ion
+  use params, only: N_particles, dt, F_ion, F_lya
   use fascis, only: nstep_vdf, x_vdf, r_vdf, w_vdf, sim_particles
   
   use alea, only: init_alea
@@ -21,7 +21,7 @@ program xpmc
 
   integer :: niters
   character(len=128) :: infile, outfile
-  NAMELIST /run_inputs/ N_particles, dt, niters, F_ion, x_vdf, infile, outfile
+  NAMELIST /run_inputs/ N_particles, dt, niters, F_ion, F_lya, x_vdf, infile, outfile
 
 
 !!$  ! fill in plrtp
